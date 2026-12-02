@@ -1,4 +1,4 @@
-//! Unggah/unduh file ke profile. Port dari bagian file di client/cloudpc_client/core.py.
+//! Unggah/unduh file ke profile. Port dari bagian file di aplikasi Python lama (core.py).
 //!
 //! Antrean unggahan berjalan di thread sendiri (satu file per waktu), bisa dijeda/dilanjutkan/dibatalkan, bertahap
 //! (potongan 8 MB, posisi dilanjutkan dari server), diverifikasi SHA-256, dicoba ulang otomatis saat jaringan putus, dan

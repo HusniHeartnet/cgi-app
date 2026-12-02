@@ -26,7 +26,7 @@ impl Default for ClientConfig {
     fn default() -> Self {
         ClientConfig {
             api_url: "http://localhost:8000".into(),
-            brand_name: "CloudPC".into(),
+            brand_name: "Cloud Gaming Indonesia".into(),
             moonlight_path: None,
             moonlight_app: "Desktop".into(),
             pair_args: None,
@@ -63,10 +63,10 @@ impl ClientConfig {
     }
 }
 
-/// Urutan pencarian: variabel CLOUDPC_CLIENT_CONFIG, di samping .exe, lalu `client/client_config.json` di repo
+/// Urutan pencarian: variabel CGI_CLIENT_CONFIG, di samping .exe, lalu `client/client_config.json` di repo
 /// (saat development, exe ada di <repo>/target/debug).
 pub fn find_config_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("CLOUDPC_CLIENT_CONFIG") {
+    if let Some(p) = std::env::var_os("CGI_CLIENT_CONFIG") {
         return PathBuf::from(p);
     }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
@@ -74,7 +74,7 @@ pub fn find_config_path() -> PathBuf {
     if beside.exists() {
         return beside;
     }
-    // macOS: CloudPC.app/Contents/MacOS/<exe> -> file yang dibundel ada di Contents/Resources.
+    // macOS: CGI.app/Contents/MacOS/<exe> -> file yang dibundel ada di Contents/Resources.
     if cfg!(target_os = "macos") {
         let res = exe_dir.parent().map(|p| p.join("Resources").join("client_config.json"));
         if let Some(r) = res.filter(|r| r.exists()) {
@@ -98,7 +98,7 @@ mod tests {
     fn parses_bom_defaults_and_ignores_unknown_fields() {
         let c = ClientConfig::parse("\u{feff}{\"api_url\":\"https://x\",\"pair_args\":[\"a\"]}").unwrap();
         assert_eq!(c.api_url, "https://x");
-        assert!(c.verify_tls && c.brand_name == "CloudPC" && c.moonlight_app == "Desktop");
+        assert!(c.verify_tls && c.brand_name == "Cloud Gaming Indonesia" && c.moonlight_app == "Desktop");
     }
 
     #[test]

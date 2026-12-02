@@ -1,4 +1,4 @@
-package id.cloudpc.app
+package id.cloudgamingindonesia.app
 
 import android.app.Activity
 import android.content.Intent
@@ -8,13 +8,13 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
-import id.cloudpc.stream.Native
-import id.cloudpc.stream.StreamActivity
+import id.cloudgamingindonesia.stream.Native
+import id.cloudgamingindonesia.stream.StreamActivity
 import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * Jembatan aplikasi CloudPC (Rust, `client-rs/src/android_stream.rs`) ke komponen layar PC `id.cloudpc.stream`
+ * Jembatan aplikasi (Rust, `client-rs/src/android_stream.rs`) ke komponen layar PC `id.cloudgamingindonesia.stream`
  * (sumber di `stream-rs/android`). Aplikasi hanya meminta: pairing, buka layar, tanya keadaan, tutup.
  */
 @TauriPlugin
@@ -25,7 +25,7 @@ class StreamPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.getArgs()
         val host = args.optString("host")
         val pin = args.optString("pin")
-        thread(name = "cloudpc-pair") {
+        thread(name = "cgi-pair") {
             val error = try {
                 Native.pair(StreamActivity.dataDir(activity), host, pin)
             } catch (e: Throwable) {
@@ -72,7 +72,7 @@ class StreamPlugin(private val activity: Activity) : Plugin(activity) {
     /**
      * Pasang APK pembaruan yang sudah diunduh aplikasi (SHA-256 sudah dicek di sisi Rust). Android tidak mengizinkan
      * pemasangan diam-diam: yang dibuka adalah pemasang sistem, dan pemain menekan "Update" di sana. Pertama kali, Android
-     * juga meminta izin "pasang aplikasi dari sumber ini" untuk CloudPC.
+     * juga meminta izin "pasang aplikasi dari sumber ini" untuk aplikasi ini.
      */
     @Command
     fun installApk(invoke: Invoke) {
@@ -81,7 +81,7 @@ class StreamPlugin(private val activity: Activity) : Plugin(activity) {
             if (!source.isFile) throw IllegalStateException("file pembaruan tidak ditemukan")
             // Pemasang sistem membaca berkas lewat FileProvider, yang hanya membagikan folder cache (res/xml/file_paths.xml).
             val dir = File(activity.cacheDir, "updates").apply { mkdirs() }
-            val apk = File(dir, "CloudPC-update.apk")
+            val apk = File(dir, "CloudGamingIndonesia-update.apk")
             source.copyTo(apk, overwrite = true)
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", apk)
             val intent = Intent(Intent.ACTION_VIEW)

@@ -20,5 +20,5 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 # Layar PC: nama kelas dan metode dipanggil dari Rust lewat JNI (Native) dan dari Tauri lewat refleksi (StreamPlugin).
--keep class id.cloudpc.stream.** { *; }
--keep class id.cloudpc.app.StreamPlugin { *; }
+-keep class id.cloudgamingindonesia.stream.** { *; }
+-keep class id.cloudgamingindonesia.app.StreamPlugin { *; }

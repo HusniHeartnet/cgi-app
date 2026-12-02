@@ -41,14 +41,14 @@ let APP_VERSION = "-", UPDATE = null, UPDATE_DISMISSED = false;
 
 /* ---------- pembaruan aplikasi ---------- */
 // Alur seperti aplikasi umumnya: versi baru diunduh di latar belakang (aplikasi tetap bisa dipakai), lalu
-// "Mulai ulang sekarang" -> layar "Memasang pembaruan" -> installer tanpa jendela -> CloudPC terbuka lagi sendiri.
+// "Mulai ulang sekarang" -> layar "Memasang pembaruan" -> installer tanpa jendela -> CGI terbuka lagi sendiri.
 let UPDATE_STATE = { status: "idle" }, UPDATE_POLL = null, INSTALL_WHEN_READY = false;
 const mbOf = (b) => (b / 1e6).toFixed(b < 10e6 ? 1 : 0);
 
 async function checkUpdate(manual = false) {
   try {
     UPDATE = await api("check_update");
-    if (manual && !UPDATE.update_available) toast(`CloudPC sudah versi terbaru (${APP_VERSION}).`);
+    if (manual && !UPDATE.update_available) toast(`CGI sudah versi terbaru (${APP_VERSION}).`);
     if (manual) UPDATE_DISMISSED = false;
     renderUpdate();
     if (UPDATE.update_available) downloadUpdate(false);
@@ -105,8 +105,8 @@ function renderUpdate(state = UPDATE_STATE) {
   let text = "", button = "Update sekarang", disabled = false;
   if (avail) {
     text = UPDATE.required
-      ? `Versi ${v} wajib dipasang sebelum memakai CloudPC lagi (${mbOf(UPDATE.latest.size || 0)} MB).`
-      : `Versi baru CloudPC ${v} tersedia.`;
+      ? `Versi ${v} wajib dipasang sebelum memakai CGI lagi (${mbOf(UPDATE.latest.size || 0)} MB).`
+      : `Versi baru CGI ${v} tersedia.`;
     if (UPDATE.latest.notes) text += ` ${UPDATE.latest.notes}`;
   }
   if (st === "downloading") {
@@ -116,7 +116,7 @@ function renderUpdate(state = UPDATE_STATE) {
     disabled = INSTALL_WHEN_READY;
   } else if (st === "ready") {
     text = IS_MOBILE ? `Pembaruan ${v} siap dipasang. Ketuk "Pasang sekarang", lalu "Update" di dialog Android.`
-      : `Pembaruan ${v} siap dipasang. CloudPC akan dimulai ulang (±10 detik).`;
+      : `Pembaruan ${v} siap dipasang. CGI akan dimulai ulang (±10 detik).`;
     button = IS_MOBILE ? "Pasang sekarang" : "Mulai ulang sekarang";
   } else if (st === "installing") {
     text = "Memasang pembaruan...";
@@ -160,11 +160,11 @@ async function boot() {
   IS_MOBILE = PLATFORM === "android" || PLATFORM === "ios";
   MOBILE_STREAM = IS_MOBILE && !!cfg.moonlight_installed;
   document.body.classList.toggle("is-mobile", IS_MOBILE);
-  if (IS_MOBILE) $("q-live-hint").textContent = "Sesi sedang berjalan. Perubahan di sini langsung dipakai saat layar PC dibuka lagi: tekan \"Buka sesi\" di atas, lalu \"Sambung lagi\". PC, file, dan kuotamu tidak terpengaruh.";
+  if (IS_MOBILE) $("q-live-hint").textContent = "Sesi sedang berjalan. Perubahan di sini langsung dipakai saat layar PC dibuka lagi: tutup panel ini, lalu tekan \"Sambung lagi\". PC, file, dan kuotamu tidak terpengaruh.";
   $("mobile-stream-note").classList.toggle("hidden", !IS_MOBILE || MOBILE_STREAM);
   $("app-version").textContent = APP_VERSION;
   const upd = cfg.update_result;  // aplikasi baru saja dibuka lagi oleh installer pembaruan
-  if (upd) toast(upd.ok ? `CloudPC berhasil diperbarui ke versi ${upd.version}.`
+  if (upd) toast(upd.ok ? `CGI berhasil diperbarui ke versi ${upd.version}.`
     : `Pembaruan ke versi ${upd.target} belum terpasang. Coba lagi dari tab Akun.`, 6000);
   checkUpdate();  // juga sebelum login, supaya pengguna lama langsung tahu ada versi baru
   document.querySelectorAll(".brand").forEach((e) => (e.textContent = cfg.brand_name));
@@ -230,7 +230,7 @@ $("fg-request").onclick = async () => {
   $("fg-request").disabled = true;
   try {
     await api("forgot_password", email);
-    $("fg-sent").textContent = "Permintaan terkirim. Admin CloudPC akan mengirim kode reset ke WhatsApp atau email akunmu. " +
+    $("fg-sent").textContent = "Permintaan terkirim. Admin CGI akan mengirim kode reset ke WhatsApp atau email akunmu. " +
       "Kode berlaku 30 menit. Belum dapat kode? Hubungi admin.";
     $("fg-code").focus();
   } catch (ex) {
@@ -305,6 +305,7 @@ function clearAccountData() {
   $("uploads").classList.add("hidden");
   $("upload-preview").classList.add("hidden");
   PREVIEW = null;
+  closeSheets();
   document.querySelectorAll(".nav").forEach((x) => x.classList.toggle("active", x.dataset.tab === "home"));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("hidden", t.id !== "tab-home"));
 }
@@ -344,11 +345,17 @@ function render() {
   const q = ME.quota;
   $("plan-name").textContent = q.plan_name || "Tanpa paket";
   $("profile-name").textContent = PROFILE ? `Profile: ${PROFILE.name}` : "Belum ada profile";
+  const first = ((ME.user && ME.user.name) || "").trim().split(/\s+/)[0];
+  $("hello").textContent = first ? `Halo, ${first}` : "Halo";
 
   const unlimited = !q.daily_seconds;
-  $("quota-left").textContent = unlimited ? "Tanpa batas" : fmtDur(q.remaining_today);
+  // Paket dengan jatah total (coba gratis): yang penting sisa jatahnya, bukan kuota harian.
+  const total = q.total_left != null && unlimited;
+  $("quota-label").textContent = total ? "Sisa waktu paket" : "Waktu main hari ini";
+  $("quota-left").textContent = total ? fmtDur(q.total_left) : unlimited ? "Tanpa batas" : fmtDur(q.remaining_today);
   const pct = unlimited ? 0 : Math.min(100, (q.used_today / q.daily_seconds) * 100);
   setBar("quota-bar", pct);
+  // Selama coba gratis, harga paket selalu terlihat supaya tidak kaget saat trial selesai.
   $("quota-detail").textContent = q.has_plan
     ? `Terpakai ${fmtDur(q.used_today)} dari ${unlimited ? "tanpa batas" : fmtDur(q.daily_seconds)}` +
       (q.window_left != null ? ` · jam paket aktif` : "") +
@@ -375,11 +382,22 @@ function render() {
   const live = ME.live_session;
   // Sesi masih berjalan di server: tombol ini membuka layar sesinya (Sambung lagi / Akhiri sesi), jadi sesi tidak pernah
   // "terkunci" tanpa cara mengakhirinya walau layar sesi sempat tertutup.
-  const canStart = (q.can_start && PROFILE && !live) || !!live;
+  // Coba gratis yang belum diaktifkan (akun dari website): tombol Mulai mengaktifkannya dulu, baru memulai sesi.
+  const trial = !q.has_plan && ME.trial ? ME.trial : null;
+  const trialHours = trial ? `${String(trial.hours).replace(".", ",")} jam` : "";
+  const canStart = (q.can_start && PROFILE && !live) || !!live || !!(trial && trial.available && PROFILE);
   $("start-btn").disabled = !canStart;
-  $("start-btn").textContent = live ? "Buka sesi" : "Mulai sesi";
-  $("start-hint").textContent = live ? "Sesi sedang berjalan. Buka untuk menyambung lagi atau mengakhirinya." : q.can_start ? `Bisa dipakai ${fmtDur(q.seconds_left)} lagi hari ini` : (q.reason || "");
-  $("hero-title").textContent = q.can_start ? "PC kamu siap dipakai" : "Belum bisa memulai sesi";
+  $("start-btn").textContent = live ? "Buka sesi" : trial ? `Mulai coba gratis ${trialHours}` : "Mulai sesi";
+  $("start-hint").textContent = live ? "Sesi sedang berjalan. Buka untuk menyambung lagi atau mengakhirinya."
+    : trial ? (trial.available ? `Gratis ${trialHours}${trial.window ? `, bisa dipakai pukul ${trial.window}` : ""}. Waktunya baru berjalan setelah kamu menekan tombol ini.` : (trial.reason || ""))
+    : q.can_start ? `Bisa dipakai ${fmtDur(q.seconds_left)} lagi hari ini` : (q.reason || "");
+  $("hero-title").textContent = trial ? (trial.available ? "Coba gratis siap dipakai" : "Coba gratis belum bisa dipakai") : q.can_start ? "PC kamu siap dipakai" : "Belum bisa memulai sesi";
+  if (trial) {
+    $("quota-label").textContent = "Coba gratis";
+    $("quota-left").textContent = trialHours;
+    $("quota-detail").textContent = "Belum diaktifkan. Coba gratis berlaku sekali per orang dan per perangkat.";
+  }
+  $("trial-note").classList.toggle("hidden", !trial && !/trial|coba/i.test(q.plan_name || ""));
   if (UPDATE && UPDATE.required && UPDATE.update_available) {
     $("start-btn").disabled = true;
     $("start-hint").textContent = "Update aplikasi dulu";
@@ -556,7 +574,9 @@ function syncBitratePick() {
   if (![...pick.options].some((o) => o.value === v)) pick.add(new Option(bitrateLabel(Number(v)), v));
   pick.value = v;
   const [, h] = $("q-res").value.split("x");
-  $("start-quality").textContent = `Kualitas: ${h}p · ${$("q-fps").value} FPS · ${v} Mbps`;
+  $("start-quality").textContent = `${h}p · ${$("q-fps").value} FPS`;
+  $("quality-sub").textContent = `${v} Mbps`;  // bitrate selalu terlihat di dekat tombol Mulai (pelajaran sesi #113)
+  markPreset();
 }
 $("q-bitrate-pick").addEventListener("change", () => {
   $("q-bitrate").value = $("q-bitrate-pick").value;
@@ -623,6 +643,44 @@ $("burst-apply").onclick = () => {
   fpsHint(); wifiHint(); savePrefs();
   toast(`Bitrate ${BURST_REC} Mbps dipakai untuk sesi berikutnya.`);
 };
+
+/* Pilihan cepat: tiga setelan siap pakai. Nilainya ditulis ke isian yang sama dengan "Atur sendiri" lalu kejadian
+   input/change dikirim, jadi petunjuk, simpan preferensi, dan kirim-otomatis di HP berjalan seperti diubah dengan tangan. */
+const PRESETS = {
+  hemat: { res: "1280x720", fps: 30, mbps: 5 },
+  seimbang: { res: "1920x1080", fps: 60, mbps: 15 },
+  tajam: { res: "1920x1080", fps: 60, mbps: 30 },
+};
+function markPreset() {
+  const res = $("q-res").value, fps = Number($("q-fps").value), mbps = Number($("q-bitrate").value);
+  document.querySelectorAll("#q-presets button").forEach((b) => {
+    const p = PRESETS[b.dataset.preset];
+    b.classList.toggle("on", p.res === res && p.fps === fps && p.mbps === mbps);
+  });
+}
+$("q-presets").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-preset]");
+  if (!b) return;
+  const p = PRESETS[b.dataset.preset];
+  $("q-res").value = p.res; $("q-fps").value = String(p.fps); $("q-bitrate").value = p.mbps;
+  ["q-res", "q-fps", "q-bitrate"].forEach((id) => ["input", "change"].forEach((t) => $(id).dispatchEvent(new Event(t, { bubbles: true }))));
+});
+
+/* Panel geser (Koneksi, Kualitas): dibuka dari ringkasan di beranda atau dari layar sesi, ditutup dengan tombol, klik di
+   luar panel, atau Esc. Satu panel saja yang terbuka. */
+function openSheet(name) {
+  closeSheets();
+  $(`sheet-${name}`).classList.remove("hidden");
+  $("sheet-backdrop").classList.remove("hidden");
+}
+function closeSheets() {
+  document.querySelectorAll(".sheet").forEach((x) => x.classList.add("hidden"));
+  $("sheet-backdrop").classList.add("hidden");
+}
+document.querySelectorAll("[data-sheet]").forEach((b) => (b.onclick = () => openSheet(b.dataset.sheet)));
+document.querySelectorAll(".sheet-close").forEach((b) => (b.onclick = closeSheets));
+$("sheet-backdrop").onclick = closeSheets;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheets(); });
 
 function quality() {
   return {
@@ -746,6 +804,11 @@ document.addEventListener("visibilitychange", async () => {
 async function startSession() {
   savePrefs();
   try {
+    // Akun baru dari website: aktifkan coba gratisnya dulu (sekali per akun dan per perangkat).
+    if (!ME.quota.has_plan && ME.trial) {
+      ME = await api("claim_trial");
+      render();
+    }
     await api("start_session", PROFILE.id, quality(), {
       connection: $("conn-type").value, city: $("city").value.trim(), isp: ispValue(),
       os: IS_MOBILE ? PLATFORM : navigator.userAgent.includes("Windows") ? "windows" : IS_MAC ? "macos" : "other",
@@ -852,7 +915,7 @@ async function pollSession() {
   // HP: layar PC menutupi aplikasi selama stream, jadi kualitas diganti setelah layar ditutup (X): "Ubah kualitas"
   // memperkecil layar sesi ini jadi bilah, kartu Kualitas stream terbuka, lalu "Buka sesi" -> "Sambung lagi".
   const closedOnPhone = IS_MOBILE && phase === "stream_closed";
-  $("s-quality-btn").classList.toggle("hidden", !closedOnPhone);
+  $("s-quality-btn").classList.toggle("hidden", !QUALITY_LIVE);
   if (MINIMIZED) {
     if (!inStream && !closedOnPhone) setMinimized(false);
     else $("sb-text").textContent = closedOnPhone ? `Layar PC tertutup · sesi berakhir ${fmtDur(st.reconnect_seconds_left || 0)} lagi`
@@ -883,7 +946,7 @@ async function applyQuality() {
     savePrefs();
     const q = await api("apply_quality", quality());
     const mbps = ((q && q.bitrate_kbps) || quality().bitrate_kbps) / 1000;
-    toast(IS_MOBILE ? `Kualitas baru (${mbps} Mbps) dipakai saat layar PC dibuka lagi: Buka sesi, lalu Sambung lagi.`
+    toast(IS_MOBILE ? `Kualitas baru (${mbps} Mbps) dipakai saat layar PC dibuka lagi: tutup panel ini, lalu Sambung lagi.`
       : "Kualitas diterapkan. Layar PC dibuka ulang sebentar...", 4500);
   } catch (err) { toast(err.message, 5000); }
   setTimeout(() => (btn.disabled = false), IS_MOBILE ? 500 : 8000);
@@ -896,11 +959,7 @@ let AUTO_APPLY = null;
   clearTimeout(AUTO_APPLY);
   AUTO_APPLY = setTimeout(applyQuality, 700);
 }));
-$("s-quality-btn").onclick = () => {
-  setMinimized(true);
-  document.querySelector('.nav[data-tab="home"]').click();
-  setTimeout(() => $("q-res").closest(".card").scrollIntoView({ block: "start" }), 50);
-};
+$("s-quality-btn").onclick = () => openSheet("quality");
 $("s-close").onclick = async () => {
   setMinimized(false);
   $("session-overlay").classList.add("hidden");
@@ -977,6 +1036,7 @@ $("fb-reminder-later").onclick = () => { REMINDER_HIDDEN_FOR = ME && ME.pending_
 
 /* ---------- tab & file ---------- */
 document.querySelectorAll(".nav").forEach((b) => (b.onclick = () => {
+  closeSheets();
   document.querySelectorAll(".nav").forEach((x) => x.classList.toggle("active", x === b));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("hidden", t.id !== `tab-${b.dataset.tab}`));
   if (b.dataset.tab === "files") { loadFiles(); pollUploads(); }

@@ -1,6 +1,6 @@
 //! Layar PC di Android. Di desktop pairing dan stream dijalankan sebagai PROSES client stream (Moonlight atau
-//! `cloudpc-stream-client`); di Android tidak ada proses berjendela, jadi keduanya dilakukan komponen Android
-//! `id.cloudpc.stream` (layar `StreamActivity` + pustaka `libcloudpc_stream.so` dari `stream-rs/android`).
+//! `cgi-stream-client`); di Android tidak ada proses berjendela, jadi keduanya dilakukan komponen Android
+//! `id.cloudgamingindonesia.stream` (layar `StreamActivity` + pustaka `libcgi_stream.so` dari `stream-rs/android`).
 //!
 //! Aplikasi ini TIDAK menautkan kode stream-rs (GPL): ia hanya meminta lewat plugin Kotlin `StreamPlugin`
 //! (`gen/android/.../StreamPlugin.kt`), sama seperti desktop yang hanya menjalankan program lain. Bagi mesin sesi
@@ -22,9 +22,9 @@ static PLUGIN: Mutex<Option<Arc<PluginHandle<Wry>>>> = Mutex::new(None);
 
 /// Plugin Tauri yang memuat `StreamPlugin` Kotlin. Didaftarkan di `run` (lib.rs).
 pub fn plugin() -> TauriPlugin<Wry> {
-    Builder::new("cloudpc-stream")
+    Builder::new("cgi-stream")
         .setup(|_app, api| {
-            let handle = api.register_android_plugin("id.cloudpc.app", "StreamPlugin")?;
+            let handle = api.register_android_plugin("id.cloudgamingindonesia.app", "StreamPlugin")?;
             *PLUGIN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(handle));
             Ok(())
         })

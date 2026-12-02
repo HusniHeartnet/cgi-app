@@ -1,5 +1,5 @@
 //! Ukur kualitas jaringan tanpa ping (ping Windows berbahasa lokal sulit dibaca): waktu handshake TCP, yang mendekati
-//! RTT jaringan. Port dari client/cloudpc_client/netcheck.py, dengan bentuk keluaran JSON yang sama.
+//! RTT jaringan. Port dari aplikasi Python lama (netcheck.py), dengan bentuk keluaran JSON yang sama.
 use std::net::{TcpStream, ToSocketAddrs};
 use std::thread;
 use std::time::{Duration, Instant};

@@ -1,4 +1,4 @@
-//! Pembaruan aplikasi dari dalam aplikasi ("Update sekarang"). Port dari client/cloudpc_client/updater.py + bagian pembaruan
+//! Pembaruan aplikasi dari dalam aplikasi ("Update sekarang"). Port dari aplikasi Python lama (updater.py) + bagian pembaruan
 //! di ClientCore, dengan satu perbedaan penting: aplikasi Rust memakai kanal rilis TERPISAH ("windows-rs"), jadi tidak
 //! pernah ditawari installer aplikasi Python (dan sebaliknya).
 //!
@@ -6,7 +6,7 @@
 //! installer dijalankan tanpa jendela (/VERYSILENT /RELAUNCH), aplikasi menutup diri, installer membuka aplikasi baru ->
 //! aplikasi baru menampilkan hasil pembaruan.
 //! macOS (BELUM diuji di Mac sungguhan): kanal "macos-rs", file .dmg; skrip kecil menunggu aplikasi tertutup, mengganti
-//! CloudPC Rust.app, lalu membukanya lagi (sama dengan aplikasi Python).
+//! CGI Rust.app, lalu membukanya lagi (sama dengan aplikasi Python).
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -21,9 +21,9 @@ use sha2::{Digest, Sha256};
 
 use crate::http::{ApiError, Http};
 
-/// Versi build resmi (CI menanamnya lewat variabel CLOUDPC_RS_VERSION, mis. "2026.10.30.7"); build lokal "0.0.0" selalu
+/// Versi build resmi (CI menanamnya lewat variabel CGI_RS_VERSION, mis. "2026.10.30.7"); build lokal "0.0.0" selalu
 /// dianggap lebih lama dari rilis mana pun.
-pub const BUILD_VERSION: &str = match option_env!("CLOUDPC_RS_VERSION") {
+pub const BUILD_VERSION: &str = match option_env!("CGI_RS_VERSION") {
     Some(v) => v,
     None => "0.0.0",
 };
@@ -35,11 +35,11 @@ pub const PLATFORM: &str = "macos-rs";
 #[cfg(target_os = "android")]
 pub const PLATFORM: &str = "android-rs";
 #[cfg(not(any(target_os = "macos", target_os = "android")))]
-const INSTALLER: &str = "CloudPCRustSetup.exe";
+const INSTALLER: &str = "CloudGamingIndonesia-Setup.exe";
 #[cfg(target_os = "macos")]
-const INSTALLER: &str = "CloudPCRust.dmg";
+const INSTALLER: &str = "CloudGamingIndonesia.dmg";
 #[cfg(target_os = "android")]
-const INSTALLER: &str = "CloudPC-update.apk";
+const INSTALLER: &str = "CloudGamingIndonesia-update.apk";
 
 pub fn display_version() -> String {
     format!("rs-{BUILD_VERSION}")
@@ -257,8 +257,9 @@ impl Updater {
 mod mac {
     use super::*;
 
+    const APP_BUNDLE: &str = "Cloud Gaming Indonesia.app";
     const HELPER: &str = r#"#!/bin/bash
-# Dijalankan updater CloudPC: tunggu aplikasi lama tertutup, ganti, lalu buka versi baru.
+# Dijalankan updater aplikasi: tunggu aplikasi lama tertutup, ganti, lalu buka versi baru.
 pid="$1"; target="$2"; staged="$3"
 while kill -0 "$pid" 2>/dev/null; do sleep 0.5; done
 rm -rf "$target.old"
@@ -272,7 +273,7 @@ rm -rf "$(dirname "$staged")"
 open "$target"
 "#;
 
-    /// CloudPC Rust.app/Contents/MacOS/<exe> -> CloudPC Rust.app
+    /// Cloud Gaming Indonesia.app/Contents/MacOS/<exe> -> Cloud Gaming Indonesia.app
     fn app_path() -> Result<PathBuf, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?.canonicalize().map_err(|e| e.to_string())?;
         exe.ancestors().nth(3).filter(|a| a.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf)
@@ -281,14 +282,14 @@ open "$target"
 
     pub fn install(dmg: &Path) -> Result<(), String> {
         let target = app_path()?;
-        let work = std::env::temp_dir().join(format!("cloudpc-rs-update-{}", std::process::id()));
+        let work = std::env::temp_dir().join(format!("cgi-update-{}", std::process::id()));
         let mnt = work.join("mnt");
         fs::create_dir_all(&mnt).map_err(|e| e.to_string())?;
-        let staged = work.join("CloudPC Rust.app");
+        let staged = work.join(APP_BUNDLE);
         let run = |prog: &str, args: &[&std::ffi::OsStr]| Command::new(prog).args(args).status().map(|s| s.success()).unwrap_or(false);
         let attached = run("hdiutil", &["attach".as_ref(), "-quiet".as_ref(), "-nobrowse".as_ref(), "-readonly".as_ref(),
                                         "-mountpoint".as_ref(), mnt.as_os_str(), dmg.as_os_str()]);
-        let copied = attached && run("ditto", &[mnt.join("CloudPC Rust.app").as_os_str(), staged.as_os_str()]);
+        let copied = attached && run("ditto", &[mnt.join(APP_BUNDLE).as_os_str(), staged.as_os_str()]);
         if attached {
             run("hdiutil", &["detach".as_ref(), "-quiet".as_ref(), mnt.as_os_str()]);
         }
@@ -316,8 +317,8 @@ mod tests {
 
     #[test]
     fn install_command_is_silent_and_relaunches() {
-        let (exe, args) = install_command(Path::new(r"C:\x\CloudPCRustSetup.exe"));
-        assert_eq!(exe, PathBuf::from(r"C:\x\CloudPCRustSetup.exe"));
+        let (exe, args) = install_command(Path::new(r"C:\x\CloudGamingIndonesia-Setup.exe"));
+        assert_eq!(exe, PathBuf::from(r"C:\x\CloudGamingIndonesia-Setup.exe"));
         assert_eq!(args, ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH"]);
     }
 

@@ -6,7 +6,7 @@ Pakai (dari root repo, Inno Setup 6 terpasang):
 
 Yang disentuh di komputer ini: folder sementara di %TEMP%, entri "CloudPC (Rust)" di Settings > Apps (dihapus lagi di akhir),
 dan jendela aplikasi yang terbuka sebentar saat installer membukanya kembali. Data aplikasi memakai folder sementara lewat
-CLOUDPC_APP_DATA, jadi preferensi/login aslimu dan aplikasi Python tidak tersentuh. Build debug dikompilasi dengan versi A dan B,
+CGI_APP_DATA, jadi preferensi/login aslimu dan aplikasi Python tidak tersentuh. Build debug dikompilasi dengan versi A dan B,
 lalu DIKEMBALIKAN ke build tanpa versi (0.0.0) di akhir supaya tes lain tidak terganggu.
 """
 import json
@@ -32,8 +32,8 @@ from cloudpc_api.routers.client_update import publish  # noqa: E402
 from cdp import WS, page_target  # noqa: E402
 
 VER_A, VER_B = "2026.10.30.1", "2026.10.30.2"
-DEBUG_EXE = ROOT / "target" / "debug" / "cloudpc-client.exe"
-ISS = ROOT / "client-rs" / "installer" / "CloudPC-Rust.iss"
+DEBUG_EXE = ROOT / "target" / "debug" / "cgi-client.exe"
+ISS = ROOT / "client-rs" / "installer" / "CGI-Rust.iss"
 results: list[tuple[str, bool, str]] = []
 
 
@@ -60,10 +60,10 @@ def free_port():
 
 
 def build_debug(version):
-    env = {k: v for k, v in os.environ.items() if k != "CLOUDPC_RS_VERSION"}
+    env = {k: v for k, v in os.environ.items() if k != "CGI_RS_VERSION"}
     if version:
-        env["CLOUDPC_RS_VERSION"] = version
-    r = subprocess.run(["cargo", "build", "-p", "cloudpc-client"], cwd=ROOT, env=env, capture_output=True, text=True)
+        env["CGI_RS_VERSION"] = version
+    r = subprocess.run(["cargo", "build", "-p", "cgi-client"], cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"cargo build gagal:\n{r.stderr[-800:]}")
 
@@ -99,7 +99,7 @@ def main():
     iscc = find_iscc()
     tmp = Path(tempfile.mkdtemp(prefix="cpc-upd-"))
     app_dir, appdata = tmp / "app", tmp / "appdata"
-    installed = app_dir / "CloudPCRust.exe"
+    installed = app_dir / "CloudGamingIndonesia.exe"
     print(f"Folder kerja: {tmp}")
     try:
         # 1. Server lokal (hanya kanal pembaruan yang dibutuhkan).
@@ -118,7 +118,7 @@ def main():
             build_debug(ver)
             stage = tmp / f"stage-{ver}"
             stage.mkdir()
-            shutil.copy2(DEBUG_EXE, stage / "CloudPCRust.exe")
+            shutil.copy2(DEBUG_EXE, stage / "CloudGamingIndonesia.exe")
             (stage / "client_config.json").write_text(json.dumps({"api_url": f"http://127.0.0.1:{port}"}))
             r = subprocess.run([iscc, "/Q", f"/DAppVersion={ver}", f"/DSourceDir={stage}", f"/DOutDir={tmp}",
                                 f"/DOutName=Setup-{ver}", str(ISS)], capture_output=True, text=True)
@@ -134,7 +134,7 @@ def main():
         check("installer versi A selesai", p.returncode == 0, f"exit {p.returncode}")
         check("aplikasi A terpasang", installed.exists())
         dbg = free_port()  # aplikasi yang dibuka ulang installer mewarisi variabel ini -> port DevTools terbuka
-        env = {**os.environ, "CLOUDPC_APP_DATA": str(appdata), "CLOUDPC_DEBUG_PORT": str(dbg)}
+        env = {**os.environ, "CGI_APP_DATA": str(appdata), "CGI_DEBUG_PORT": str(dbg)}
 
         # 4. Perbarui lewat aplikasi terpasang.
         cfg, chk, dl, waited, inst = run_headless(installed, env, [
@@ -166,7 +166,7 @@ def main():
         time.sleep(2)
         d = run_headless(installed, env, [["config", []]])[0].get("data", {})
         check("hasil pembaruan sudah diambil (hanya sekali)", d.get("update_result") is None, str(d.get("update_result")))
-        check("installer lama dibersihkan", not (appdata / "updates" / "CloudPCRustSetup.exe").exists())
+        check("installer lama dibersihkan", not (appdata / "updates" / "CloudGamingIndonesia-Setup.exe").exists())
 
         # 7. Uninstall bersih.
         u = subprocess.run([str(app_dir / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES"], timeout=120)

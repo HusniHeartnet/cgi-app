@@ -1,5 +1,5 @@
 //! Mesin sesi: antre -> pesan PC -> pairing -> stream -> sambung ulang -> akhiri. Port dari ClientCore di
-//! client/cloudpc_client/core.py (bagian sesi). Semua logika bisnis ada di server; ini hanya menjalankan alurnya.
+//! aplikasi Python lama (core.py) (bagian sesi). Semua logika bisnis ada di server; ini hanya menjalankan alurnya.
 //!
 //! Satu sesi berjalan di satu thread latar. UI memantau lewat `get_state()` (dipanggil tiap detik) dan mengendalikan
 //! lewat `end()` / `reconnect()` (hanya menyalakan bendera yang dibaca thread sesi).
@@ -169,6 +169,11 @@ impl SessionEngine {
 
     fn set_session(&self, s: &Value) {
         self.state.lock().unwrap().session = Some(s.clone());
+    }
+
+    /// Tampilkan atau perkecil jendela layar PC (menu tray). False = tidak ada stream yang berjalan.
+    pub fn show_stream(&self, show: bool) -> bool {
+        self.proc.lock().unwrap().as_mut().is_some_and(|p| moonlight::show_stream(p, show))
     }
 
     pub fn busy(&self) -> bool {

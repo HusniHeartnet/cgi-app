@@ -3,22 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CloudPC</title>
+<title>Cloud Gaming Indonesia</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- LOGIN -->
+<!-- LOGIN: kiri = merek dan maskot, kanan = formulir (layar sempit: maskot kecil di atas formulir) -->
 <section id="view-login" class="view login">
+  <div class="auth-art">
+    <img class="auth-mascot" src="crimmy.png" alt="">
+    <div class="auth-name brand">Cloud Gaming Indonesia</div>
+    <p class="auth-tag">Main game PC dari laptop atau HP mana pun, tanpa beli PC gaming.</p>
+    <ul class="auth-points">
+      <li>PC gaming RTX di server Indonesia</li>
+      <li>Game sudah terpasang, tinggal login akunmu</li>
+      <li>Laptop biasa dan HP pun bisa</li>
+    </ul>
+  </div>
+  <div class="auth-side">
   <div class="login-stack">
   <div class="banner info hidden update-banner" id="login-update">
-    <span class="update-body"><span class="update-text">Versi baru CloudPC tersedia.</span>
+    <span class="update-body"><span class="update-text">Versi baru CGI tersedia.</span>
       <span class="bar update-bar hidden"><span></span></span></span>
     <span class="banner-actions"><button type="button" class="btn small primary update-now">Update sekarang</button></span>
   </div>
   <form id="login-form" class="login-card">
-    <div class="logo"><span class="logo-mark"></span><span class="brand">CloudPC</span></div>
-    <p class="muted">PC gaming dan editing di cloud. Masuk untuk mulai.</p>
+    <h1>Masuk</h1>
+    <p class="muted">Selamat datang kembali. Masuk untuk mulai main.</p>
     <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
     <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
     <label class="check"><input type="checkbox" id="login-remember" checked> Ingat saya di perangkat ini</label>
@@ -29,8 +40,8 @@
   </form>
 
   <form id="forgot-form" class="login-card hidden">
-    <div class="logo"><span class="logo-mark"></span><span class="brand">CloudPC</span></div>
-    <p class="muted">Lupa password? Minta kode reset, lalu admin CloudPC mengirimnya ke WhatsApp (atau email) akunmu.</p>
+    <h1>Lupa password</h1>
+    <p class="muted">Minta kode reset, lalu admin CGI mengirimnya ke WhatsApp (atau email) akunmu.</p>
     <label>Email akun<input id="fg-email" type="email" autocomplete="username" required></label>
     <button type="button" class="btn wide" id="fg-request">Minta kode reset</button>
     <div class="muted small" id="fg-sent"></div>
@@ -47,9 +58,9 @@
   </form>
 
   <form id="register-form" class="login-card hidden">
-    <div class="logo"><span class="logo-mark"></span><span class="brand">CloudPC</span></div>
-    <p class="muted">Daftar dengan kode undangan dari tim CloudPC.</p>
-    <label>Kode undangan<input id="reg-code" placeholder="CPC-XXXX-XXXX" autocomplete="off" maxlength="30" required></label>
+    <h1>Daftar</h1>
+    <p class="muted">Daftar dengan kode undangan dari tim CGI.</p>
+    <label>Kode undangan<input id="reg-code" placeholder="CGI-XXXX-XXXX" autocomplete="off" maxlength="30" required></label>
     <label>Nama<input id="reg-name" autocomplete="name" maxlength="120" required></label>
     <label>Email<input id="reg-email" type="email" autocomplete="username" required></label>
     <div class="row">
@@ -67,28 +78,30 @@
     <p class="muted small center">Sudah punya akun? <button type="button" class="link" id="to-login">Masuk</button></p>
   </form>
   </div>
+  </div>
 </section>
 
-<!-- APLIKASI -->
+<!-- APLIKASI: bilah atas (HP: navigasi di bawah), tanpa bilah samping -->
 <section id="view-app" class="view app hidden">
-  <aside class="sidebar">
-    <div class="logo"><span class="logo-mark"></span><span class="brand">CloudPC</span></div>
-    <nav>
-      <button class="nav active" data-tab="home">Beranda</button>
-      <button class="nav only-desktop" data-tab="files">File saya</button>
-      <button class="nav" data-tab="account">Akun</button>
+  <header class="topbar">
+    <div class="logo"><span class="logo-mark"></span><span class="brand">Cloud Gaming Indonesia</span></div>
+    <nav class="tabs" aria-label="Menu utama">
+      <button class="nav active" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><span>Main</span></button>
+      <button class="nav only-desktop" data-tab="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span>File</span></button>
+      <button class="nav" data-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 19.5c1.3-3.3 4-5 7.2-5s5.9 1.7 7.2 5"/></svg><span>Akun</span></button>
     </nav>
-    <div class="sidebar-foot">
-      <div class="user" id="user-email"></div>
+    <div class="topbar-user">
+      <span class="user" id="user-email"></span>
       <button class="link" id="logout-btn">Keluar</button>
     </div>
-  </aside>
+  </header>
 
   <main>
-    <!-- BERANDA -->
+    <!-- MAIN (beranda): satu tombol besar, tiga ringkasan yang bisa dibuka, sisanya di samping -->
     <div class="tab" id="tab-home">
+      <div class="notices">
       <div class="banner warn hidden" id="moonlight-missing">
-        Moonlight belum terpasang di laptop ini. Unduh dari <b>moonlight-stream.org</b>, pasang, lalu buka ulang aplikasi.
+        Penampil layar PC tidak ditemukan di aplikasi ini. Pasang ulang aplikasi dari halaman unduhan.
       </div>
 
       <div class="banner warn hidden" id="mobile-stream-note">
@@ -96,7 +109,7 @@
       </div>
 
       <div class="banner info hidden update-banner" id="update-banner">
-        <span class="update-body"><span class="update-text">Versi baru CloudPC tersedia.</span>
+        <span class="update-body"><span class="update-text">Versi baru CGI tersedia.</span>
           <span class="bar update-bar hidden"><span></span></span></span>
         <span class="banner-actions">
           <button class="btn small primary update-now">Update sekarang</button>
@@ -111,111 +124,78 @@
           <button class="btn small ghost" id="fb-reminder-later">Nanti</button>
         </span>
       </div>
+      </div>
 
-      <div class="hero card">
-        <div>
-          <div class="eyebrow" id="profile-name">Profile</div>
+      <div class="home">
+        <section class="play">
+          <div class="play-head">
+            <span class="eyebrow" id="hello">Halo</span>
+            <span class="pill accent" id="plan-name">-</span>
+            <span class="pill" id="profile-name">Profile</span>
+          </div>
           <h1 id="hero-title">PC kamu siap dipakai</h1>
           <p class="muted" id="hero-sub">Semua file dan game tersimpan otomatis di drive P: milikmu.</p>
-        </div>
-        <div class="hero-actions">
-          <label class="hint hidden" id="mode-wrap">Mode:
+          <label class="mode hidden" id="mode-wrap">Mode sesi
             <select id="mode-select">
               <option value="profile">Profil saya (data tersimpan)</option>
               <option value="ephemeral">Sesi bersih (tanpa simpan, ala warnet)</option>
             </select>
           </label>
-          <button class="btn primary big" id="start-btn">Mulai sesi</button>
-          <div class="hint" id="start-hint"></div>
-          <div class="hint only-mobile" id="start-quality"></div>
-        </div>
-      </div>
+          <div class="play-cta">
+            <button class="btn primary big" id="start-btn">Mulai sesi</button>
+            <div class="hint" id="start-hint"></div>
+          </div>
+          <img class="play-mascot" src="crimmy.png" alt="">
 
-      <div class="grid">
-        <div class="card">
-          <div class="card-head"><h2>Kuota hari ini</h2><span class="pill" id="plan-name">-</span></div>
-          <div class="big-num" id="quota-left">-</div>
-          <div class="bar"><span id="quota-bar"></span></div>
-          <div class="muted small" id="quota-detail"></div>
-        </div>
+          <div class="tiles">
+            <div class="tile" id="tile-quota">
+              <div class="tile-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="quota-label">Waktu main hari ini</span></div>
+              <div class="big-num" id="quota-left">-</div>
+              <div class="bar"><span id="quota-bar"></span></div>
+            </div>
+            <button type="button" class="tile tile-btn" data-sheet="net">
+              <div class="tile-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5a12.5 12.5 0 0 1 17 0M6.5 13a8.2 8.2 0 0 1 11 0M9.5 16.3a3.8 3.8 0 0 1 5 0"/><circle cx="12" cy="19" r=".8"/></svg>Koneksi<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></div>
+              <div class="big-num" id="net-rtt">-</div>
+              <div class="tile-sub">Jalur, tes, dan lokasi</div>
+            </button>
+            <button type="button" class="tile tile-btn" data-sheet="quality">
+              <div class="tile-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Kualitas gambar<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></div>
+              <div class="big-num" id="start-quality">-</div>
+              <div class="tile-sub" id="quality-sub">-</div>
+            </button>
+          </div>
+          <p class="muted small" id="quota-detail"></p>
+          <div class="trial-note hidden" id="trial-note">
+            <b>Kamu memakai coba gratis.</b> Kalau mau lanjut setelahnya:
+            <span class="trial-prices"><span><b>Rp350.000</b> per bulan, sekitar 4 jam per hari</span><span><b>Rp3.500.000</b> per tahun</span></span>
+            <span class="muted">Tidak ada tagihan otomatis. Coba gratis selesai, akunmu tetap ada.</span>
+          </div>
+        </section>
 
-        <div class="card">
-          <div class="card-head"><h2>Penyimpanan</h2><span class="pill" id="storage-total">-</span></div>
-          <div class="big-num" id="storage-used">-</div>
-          <div class="bar"><span id="storage-bar"></span></div>
-          <div class="muted small" id="storage-detail"></div>
-          <div class="addons" id="addons"></div>
-        </div>
+        <aside class="side">
+          <div class="card hidden" id="busy-card">
+            <div class="card-head"><h2>Jam ramai</h2><button class="link" id="busy-btn">Muat ulang</button></div>
+            <div class="status-line" id="busy-now">-</div>
+            <svg id="busy-map" class="busy-map" viewBox="0 0 266 82" width="100%" role="img"
+                 aria-label="Peta panas pemakaian PC per hari dan jam: hitam kosong, biru sedang, merah ramai"></svg>
+            <div class="muted small" id="busy-quiet"></div>
+            <div class="muted small" id="busy-busy"></div>
+          </div>
 
-        <div class="card">
-          <div class="card-head"><h2>Koneksi</h2><button class="link" id="net-btn">Cek ulang</button></div>
-          <div class="big-num" id="net-rtt">-</div>
-          <div class="muted small" id="net-detail">Belum dicek</div>
-          <div class="routes hidden" id="net-routes" role="radiogroup" aria-label="Jalur ke PC"></div>
-          <div class="burst" id="burst-wrap">
-            <button class="link" id="burst-btn">Tes kualitas stream (±10 detik)</button>
-            <div class="muted small hidden" id="burst-out"></div>
-            <button class="link hidden" id="burst-apply"></button>
+          <div class="card">
+            <div class="card-head"><h2>Penyimpanan</h2><span class="pill" id="storage-total">-</span></div>
+            <div class="status-line" id="storage-used">-</div>
+            <div class="bar"><span id="storage-bar"></span></div>
+            <div class="muted small" id="storage-detail"></div>
+            <div class="addons" id="addons"></div>
           </div>
-          <div class="row">
-            <label class="compact">Jaringan
-              <select id="conn-type"><option value="wifi">Wi-Fi</option><option value="lan">Kabel LAN</option>
-                <option value="seluler">Hotspot / seluler</option></select></label>
-            <label class="compact">Kota tempatmu main sekarang<input id="city" placeholder="mis. Klaten" maxlength="60" list="city-list"></label>
-          </div>
-          <div class="row">
-            <label class="compact">Provider internet<select id="isp" class="isp-select"></select></label>
-            <label class="compact hidden" id="isp-other-wrap">Nama provider<input id="isp-other" maxlength="40"></label>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h2>Kualitas stream</h2>
-            <button type="button" class="btn small primary hidden" id="q-apply">Terapkan ke sesi berjalan</button></div>
-          <div class="muted small hidden" id="q-live-hint">Sesi sedang berjalan. Ubah pengaturan lalu tekan "Terapkan": layar PC
-            ditutup dan dibuka lagi ±5 detik. PC, file, dan kuotamu tidak terpengaruh.</div>
-          <div class="row">
-            <label class="compact">Resolusi
-              <select id="q-res"><option value="854x480">854x480 (internet lambat)</option><option value="960x540">960x540 (hemat data)</option>
-                <option>1280x720</option><option selected>1920x1080</option><option>2560x1440</option></select></label>
-            <label class="compact">FPS<select id="q-fps"><option>30</option><option selected>60</option>
-              <option value="120">120 (layar 120 Hz)</option><option value="144">144 (layar 144 Hz)</option></select></label>
-          </div>
-          <label class="compact">Bitrate: <b id="q-bitrate-val">20</b> Mbps
-            <input type="range" id="q-bitrate" min="1" max="50" step="1" value="20">
-            <select id="q-bitrate-pick" class="only-mobile" aria-label="Bitrate"></select></label>
-          <div class="row">
-            <label class="compact">Codec
-              <select id="q-codec"><option value="auto">Otomatis</option><option>HEVC</option><option>H.264</option><option>AV1</option></select></label>
-            <label class="compact only-desktop">Tampilan
-              <select id="q-mode"><option value="fullscreen">Layar penuh</option><option value="borderless">Borderless</option>
-                <option value="windowed">Jendela</option></select></label>
-          </div>
-          <div class="muted small hidden" id="q-data-hint"></div>
-          <div class="muted small only-desktop">Gambar kurang tajam? Naikkan bitrate (20-30 Mbps) atau pilih codec AV1 kalau laptopmu
-            mendukung. Patah-patah? Turunkan ke 10-15 Mbps. 120/144 FPS terasa lebih responsif untuk game cepat
-            kalau layarmu mendukung; naikkan bitrate ke 30-40 Mbps supaya gambar tetap tajam.</div>
-          <div class="muted small warn-text hidden" id="q-fps-hint"></div>
-          <div class="banner info hidden" id="q-wifi-hint">
-            <span class="update-body">Koneksimu sedang tidak stabil (<span id="q-wifi-why"></span>). Kualitas lebih rendah membuat
-              stream dan kursor lebih mulus.</span>
-            <span class="banner-actions"><button type="button" class="btn small primary" id="q-wifi-preset">Pakai 60 FPS, 12 Mbps</button></span>
-          </div>
-        </div>
-
-        <div class="card hidden" id="busy-card">
-          <div class="card-head"><h2>Jam ramai</h2><button class="link" id="busy-btn">Muat ulang</button></div>
-          <div class="big-num" id="busy-now">-</div>
-          <svg id="busy-map" class="busy-map" viewBox="0 0 266 82" width="100%" role="img"
-               aria-label="Peta panas pemakaian PC per hari dan jam: hitam kosong, biru sedang, merah ramai"></svg>
-          <div class="muted small" id="busy-quiet"></div>
-          <div class="muted small" id="busy-busy"></div>
-        </div>
+        </aside>
       </div>
     </div>
 
     <!-- AKUN -->
     <div class="tab hidden" id="tab-account">
+      <div class="page-head"><h1>Akun</h1></div>
       <div class="grid">
         <div class="card only-mobile">
           <div class="card-head"><h2>Akun ini</h2></div>
@@ -245,22 +225,23 @@
           <div class="muted small" id="pw-status"></div>
           <p class="muted small">Setelah password diganti, login di perangkat lain otomatis keluar.</p>
         </form>
-      </div>
-      <p class="muted small only-desktop">Penampil layar PC berbasis Moonlight, perangkat lunak open source berlisensi GNU GPL v3.
-        Lisensi dan alamat source code-nya ada di folder <b>stream</b> aplikasi ini (LICENSE.txt, SOURCE.txt).</p>
-      <!-- Aplikasi HP dibagikan sebagai satu APK bersama penampil layar PC (GPL-3.0), jadi seluruhnya berlisensi GPL-3.0 dan
-           alamat kode sumbernya wajib disebut di sini. -->
-      <p class="muted small only-mobile">CloudPC untuk Android adalah perangkat lunak bebas berlisensi GNU GPL v3, tanpa jaminan.
-        Kode sumber aplikasi: <b>github.com/HusniHeartnet/cloudpc-app</b> · penampil layar PC:
-        <b>github.com/HusniHeartnet/cloudpc-stream-rs</b>.</p>
-      <div class="card update-card">
-        <div class="card-head"><h2>Pembaruan aplikasi</h2><button type="button" class="link" id="update-check">Cek pembaruan</button></div>
-        <p class="muted small">Versi terpasang <b id="app-version">-</b> · <span id="acc-update-status">belum dicek</span></p>
-        <div class="bar update-bar hidden"><span></span></div>
-        <div class="session-actions hidden" id="acc-update-actions">
-          <button type="button" class="btn primary update-now">Update sekarang</button>
+
+        <div class="card update-card">
+          <div class="card-head"><h2>Pembaruan aplikasi</h2><button type="button" class="link" id="update-check">Cek pembaruan</button></div>
+          <p class="muted small">Versi terpasang <b id="app-version">-</b> · <span id="acc-update-status">belum dicek</span></p>
+          <div class="bar update-bar hidden"><span></span></div>
+          <div class="session-actions hidden" id="acc-update-actions">
+            <button type="button" class="btn primary update-now">Update sekarang</button>
+          </div>
         </div>
       </div>
+      <p class="muted small legal only-desktop">Penampil layar PC adalah perangkat lunak bebas berlisensi GNU GPL v3. Lisensinya ada di folder
+        <b>stream-rs</b> aplikasi ini; kode sumber: <b>github.com/HusniHeartnet/cgi-stream-rs</b>.</p>
+      <!-- Aplikasi HP dibagikan sebagai satu APK bersama penampil layar PC (GPL-3.0), jadi seluruhnya berlisensi GPL-3.0 dan
+           alamat kode sumbernya wajib disebut di sini. -->
+      <p class="muted small legal only-mobile">Cloud Gaming Indonesia untuk Android adalah perangkat lunak bebas berlisensi GNU GPL v3, tanpa jaminan.
+        Kode sumber aplikasi: <b>github.com/HusniHeartnet/cgi-app</b> · penampil layar PC:
+        <b>github.com/HusniHeartnet/cgi-stream-rs</b>.</p>
     </div>
 
     <!-- FILE -->
@@ -304,6 +285,82 @@
   </main>
 </section>
 
+<!-- PANEL GESER: Koneksi dan Kualitas. Dibuka dari ringkasan di beranda atau dari layar sesi; di HP muncul dari bawah. -->
+<div class="sheet-backdrop hidden" id="sheet-backdrop"></div>
+
+<aside class="sheet hidden" id="sheet-net" role="dialog" aria-label="Koneksi">
+  <div class="sheet-head"><h2>Koneksi</h2>
+    <span class="sheet-tools"><button class="link" id="net-btn">Cek ulang</button>
+      <button type="button" class="icon-btn sheet-close" aria-label="Tutup">&times;</button></span></div>
+  <div class="sheet-body">
+    <div class="muted" id="net-detail">Belum dicek</div>
+    <div class="group-label">Jalur ke PC</div>
+    <div class="routes hidden" id="net-routes" role="radiogroup" aria-label="Jalur ke PC"></div>
+    <div class="burst" id="burst-wrap">
+      <button class="btn small" id="burst-btn">Tes kualitas stream (±10 detik)</button>
+      <div class="muted small hidden" id="burst-out"></div>
+      <button class="btn small primary hidden" id="burst-apply"></button>
+    </div>
+    <div class="group-label">Kamu main dari mana</div>
+    <div class="row">
+      <label class="compact">Jaringan
+        <select id="conn-type"><option value="wifi">Wi-Fi</option><option value="lan">Kabel LAN</option>
+          <option value="seluler">Hotspot / seluler</option></select></label>
+      <label class="compact">Kota<input id="city" placeholder="mis. Klaten" maxlength="60" list="city-list"></label>
+    </div>
+    <div class="row">
+      <label class="compact">Provider internet<select id="isp" class="isp-select"></select></label>
+      <label class="compact hidden" id="isp-other-wrap">Nama provider<input id="isp-other" maxlength="40"></label>
+    </div>
+  </div>
+</aside>
+
+<aside class="sheet hidden" id="sheet-quality" role="dialog" aria-label="Kualitas gambar">
+  <div class="sheet-head"><h2>Kualitas gambar</h2>
+    <span class="sheet-tools"><button type="button" class="icon-btn sheet-close" aria-label="Tutup">&times;</button></span></div>
+  <div class="sheet-body">
+    <div class="banner info hidden" id="q-live-hint">Sesi sedang berjalan. Ubah pengaturan lalu tekan "Terapkan": layar PC
+      ditutup dan dibuka lagi ±5 detik. PC, file, dan kuotamu tidak terpengaruh.</div>
+    <div class="group-label">Pilihan cepat</div>
+    <div class="presets" id="q-presets">
+      <button type="button" data-preset="hemat"><b>Hemat</b><span>720p · 30 FPS · 5 Mbps</span><span class="muted">Internet lambat atau kuota data</span></button>
+      <button type="button" data-preset="seimbang"><b>Seimbang</b><span>1080p · 60 FPS · 15 Mbps</span><span class="muted">Cocok untuk kebanyakan Wi-Fi</span></button>
+      <button type="button" data-preset="tajam"><b>Tajam</b><span>1080p · 60 FPS · 30 Mbps</span><span class="muted">Internet cepat dan stabil</span></button>
+    </div>
+    <div class="banner info hidden" id="q-wifi-hint">
+      <span class="update-body">Koneksimu sedang tidak stabil (<span id="q-wifi-why"></span>). Kualitas lebih rendah membuat
+        stream dan kursor lebih mulus.</span>
+      <span class="banner-actions"><button type="button" class="btn small primary" id="q-wifi-preset">Pakai 60 FPS, 12 Mbps</button></span>
+    </div>
+    <div class="group-label">Atur sendiri</div>
+    <div class="row">
+      <label class="compact">Resolusi
+        <select id="q-res"><option value="854x480">854x480 (internet lambat)</option><option value="960x540">960x540 (hemat data)</option>
+          <option>1280x720</option><option selected>1920x1080</option><option>2560x1440</option></select></label>
+      <label class="compact">FPS<select id="q-fps"><option>30</option><option selected>60</option>
+        <option value="120">120 (layar 120 Hz)</option><option value="144">144 (layar 144 Hz)</option></select></label>
+    </div>
+    <label class="compact">Bitrate: <b id="q-bitrate-val">20</b> Mbps
+      <input type="range" id="q-bitrate" min="1" max="50" step="1" value="20">
+      <select id="q-bitrate-pick" class="only-mobile" aria-label="Bitrate"></select></label>
+    <div class="row">
+      <label class="compact">Codec
+        <select id="q-codec"><option value="auto">Otomatis</option><option>HEVC</option><option>H.264</option><option>AV1</option></select></label>
+      <label class="compact only-desktop">Tampilan
+        <select id="q-mode"><option value="fullscreen">Layar penuh</option><option value="borderless">Borderless</option>
+          <option value="windowed">Jendela</option></select></label>
+    </div>
+    <div class="muted small hidden" id="q-data-hint"></div>
+    <div class="muted small warn-text hidden" id="q-fps-hint"></div>
+    <div class="muted small only-desktop">Gambar kurang tajam? Naikkan bitrate. Patah-patah? Turunkan bitrate. 120/144 FPS hanya
+      terasa bila layarmu mendukung, dan butuh 30-40 Mbps supaya tetap tajam.</div>
+  </div>
+  <div class="sheet-foot">
+    <button type="button" class="btn primary hidden" id="q-apply">Terapkan ke sesi berjalan</button>
+    <button type="button" class="btn sheet-close">Selesai</button>
+  </div>
+</aside>
+
 <!-- BILAH SESI: muncul saat layar sesi diperkecil, sesi tetap berjalan -->
 <div class="session-bar hidden" id="session-bar">
   <span class="live-dot"></span>
@@ -315,15 +372,19 @@
 </div>
 
 <!-- LAYAR SESI -->
-<div class="overlay hidden" id="session-overlay">
+<div class="overlay stage hidden" id="session-overlay">
   <div class="session-card">
-    <div class="eyebrow">Sesi</div>
-    <h1 id="s-title">Memesan PC...</h1>
-    <p class="muted" id="s-msg"></p>
+    <div class="stage-head">
+      <img class="stage-mascot" src="crimmy.png" alt="">
+      <div>
+        <h1 id="s-title">Memesan PC...</h1>
+        <p class="muted" id="s-msg"></p>
+      </div>
+    </div>
     <ol class="steps" id="s-steps">
-      <li data-step="preparing">Menyiapkan PC dan penyimpanan</li>
-      <li data-step="pairing">Menghubungkan perangkat</li>
-      <li data-step="connecting">Membuka layar PC</li>
+      <li data-step="preparing">Menyiapkan PC</li>
+      <li data-step="pairing">Menghubungkan</li>
+      <li data-step="connecting">Membuka layar</li>
       <li data-step="streaming">Tersambung</li>
     </ol>
     <div class="timer hidden" id="s-queue">
@@ -336,21 +397,22 @@
       <div><div class="muted small" id="s-left-label">Sisa waktu hari ini</div><div class="big-num" id="s-left">-</div></div>
       <div><div class="muted small">Durasi sesi</div><div class="big-num" id="s-elapsed">-</div></div>
     </div>
+    <div class="muted small hidden" id="s-quality"></div>
     <div class="muted small hidden only-desktop" id="s-keys">
       Pintasan di layar PC: <b>Ctrl+Alt+Shift+D</b> kecilkan jendela · <b>Ctrl+Alt+Shift+Z</b> lepas mouse/keyboard ·
       <b>Ctrl+Alt+Shift+X</b> layar penuh/jendela · <b>Ctrl+Alt+Shift+S</b> statistik ·
       <b>Ctrl+Alt+Shift+Q</b> tutup layar (sesi tetap jalan, bisa sambung lagi)
     </div>
-    <div class="muted small hidden" id="s-quality"></div>
-    <div class="muted small only-mobile" id="s-touch">
-      Di layar PC, ikon kanan atas: <b>keyboard</b> · <b>mouse</b> (layar jadi trackpad) · <b>stik</b> (Gamepad atau
+    <details class="more only-mobile" id="s-touch">
+      <summary>Cara pakai layar sentuh</summary>
+      <p class="muted small">Di layar PC, ikon kanan atas: <b>keyboard</b> · <b>mouse</b> (layar jadi trackpad) · <b>stik</b> (Gamepad atau
       joystick Minecraft, posisinya bisa diatur) · <b>X</b> kembali ke sini tanpa mengakhiri sesi. Kiri atas: FPS, ping,
       dan Mbps (ketuk untuk rincian). Trackpad: geser = kursor · ketuk = klik · ketuk lalu tahan-geser = seret · dua jari
-      = klik kanan atau scroll · tiga jari = keyboard. Gamepad Bluetooth langsung terbaca.
-    </div>
+      = klik kanan atau scroll · tiga jari = keyboard. Gamepad Bluetooth langsung terbaca.</p>
+    </details>
     <div class="error" id="s-error"></div>
     <div class="session-actions">
-      <button class="btn hidden" id="s-minimize" title="Kembali ke aplikasi tanpa menutup sesi: ganti kualitas, unggah file">Perkecil</button>
+      <button class="btn hidden" id="s-minimize" title="Kembali ke aplikasi tanpa menutup sesi: unggah file, lihat akun">Perkecil</button>
       <button class="btn hidden" id="s-quality-btn">Ubah kualitas</button>
       <button class="btn primary hidden" id="s-reconnect">Sambung lagi</button>
       <button class="btn danger" id="s-end">Akhiri sesi</button>
@@ -364,7 +426,7 @@
   <div class="session-card">
     <div class="eyebrow">Pembaruan</div>
     <h1>Memasang pembaruan...</h1>
-    <p class="muted">CloudPC akan tertutup sebentar lalu terbuka lagi dengan versi <b class="update-version">baru</b>.
+    <p class="muted">CGI akan tertutup sebentar lalu terbuka lagi dengan versi <b class="update-version">baru</b>.
       Tidak perlu melakukan apa-apa.</p>
     <div class="bar"><span class="indeterminate"></span></div>
   </div>
@@ -375,7 +437,7 @@
     <div class="eyebrow">Sebelum mulai</div>
     <h1>Kamu main dari mana?</h1>
     <p class="muted">Kami memakai ini untuk mengukur kualitas koneksi per kota dan provider. Cukup sekali,
-      bisa diubah di kartu Koneksi.</p>
+      bisa diubah di panel Koneksi.</p>
     <label class="compact">Kota tempatmu main sekarang<input id="setup-city" maxlength="60" list="city-list" placeholder="mis. Jakarta Selatan" required></label>
     <div class="row">
       <label class="compact">Provider internet<select id="setup-isp" class="isp-select" required></select></label>
@@ -409,7 +471,7 @@
     <div class="rating-hint muted small"><span>1 = sangat terasa</span><span>5 = tidak terasa sama sekali</span></div>
     <div class="rating" data-name="quality_score" data-required="1"><span>2. Kualitas gambar</span><div></div></div>
     <div class="rating-hint muted small"><span>1 = buram / kotak-kotak</span><span>5 = tajam seperti di PC sendiri</span></div>
-    <div class="q-label">3. Mau bayar berapa per bulan untuk 6 jam/hari?</div>
+    <div class="q-label">3. Mau bayar berapa per bulan untuk ±4 jam/hari?</div>
     <div class="chips" id="fb-price">
       <button type="button" data-v="0">Tidak mau bayar</button>
       <button type="button" data-v="150000">Rp150 rb</button>
@@ -434,7 +496,7 @@
         <label class="compact">Sekarang biasanya pakai
           <select name="current_alternative"><option value="">-</option><option>PC/laptop sendiri</option><option>Warnet</option>
             <option>GeForce Now / cloud lain</option><option>Konsol</option><option>Belum punya</option></select></label>
-        <label class="compact">Kalau Rp500.000/bulan, mau langganan?
+        <label class="compact">Kalau Rp350.000/bulan, mau langganan?
           <select name="would_subscribe"><option value="">-</option><option value="ya">Ya</option><option value="mungkin">Mungkin</option>
             <option value="tidak">Tidak</option></select></label>
       </div>

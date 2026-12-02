@@ -1,6 +1,6 @@
 """Klien DevTools (CDP) mini dari pustaka standar, untuk memeriksa UI aplikasi di jendela WebView2 (tanpa Node/Selenium).
 
-Aplikasi build DEBUG membuka port DevTools hanya bila CLOUDPC_DEBUG_PORT diisi. Dipakai gui_smoke.py dan update_e2e.py.
+Aplikasi build DEBUG membuka port DevTools hanya bila CGI_DEBUG_PORT diisi. Dipakai gui_smoke.py dan update_e2e.py.
 """
 import base64
 import json

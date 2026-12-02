@@ -1,5 +1,5 @@
 [package]
-name = "cloudpc-common"
+name = "cgi-common"
 version = "0.1.0"
 edition = "2021"
 description = "Kode yang dipakai bersama agent Rust dan aplikasi pemain Rust"

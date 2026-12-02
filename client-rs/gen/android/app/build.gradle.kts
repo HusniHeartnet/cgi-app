@@ -14,46 +14,46 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// Kunci tanda tangan TETAP CloudPC (bukan kunci debug per-laptop): tanpa kunci yang sama, Android menolak memasang
+// Kunci tanda tangan TETAP aplikasi (bukan kunci debug per-laptop): tanpa kunci yang sama, Android menolak memasang
 // pembaruan di atas versi terpasang. Lokasi berkas properti diberikan build-android.ps1 lewat variabel lingkungan; berkas
 // kunci dan kata sandinya TIDAK ada di repo. Tanpa itu build memakai kunci debug laptop (hanya untuk uji sendiri).
-val cloudpcKeystore = Properties().apply {
-    val path = System.getenv("CLOUDPC_ANDROID_KEYSTORE_PROPS")
+val releaseKeystore = Properties().apply {
+    val path = System.getenv("CGI_ANDROID_KEYSTORE_PROPS")
     if (!path.isNullOrBlank() && file(path).exists()) {
         file(path).inputStream().use { load(it) }
     }
 }
-val cloudpcSigned = cloudpcKeystore.getProperty("storeFile") != null
+val releaseSigned = releaseKeystore.getProperty("storeFile") != null
 
 android {
     compileSdk = 37
     signingConfigs {
-        if (cloudpcSigned) {
-            create("cloudpc") {
-                storeFile = file(cloudpcKeystore.getProperty("storeFile"))
-                storePassword = cloudpcKeystore.getProperty("storePassword")
-                keyAlias = cloudpcKeystore.getProperty("keyAlias")
-                keyPassword = cloudpcKeystore.getProperty("keyPassword")
+        if (releaseSigned) {
+            create("rilis") {
+                storeFile = file(releaseKeystore.getProperty("storeFile"))
+                storePassword = releaseKeystore.getProperty("storePassword")
+                keyAlias = releaseKeystore.getProperty("keyAlias")
+                keyPassword = releaseKeystore.getProperty("keyPassword")
             }
         }
     }
-    namespace = "id.cloudpc.app"
+    namespace = "id.cloudgamingindonesia.app"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "id.cloudpc.app"
+        applicationId = "id.cloudgamingindonesia.app"
         // 26 (Android 8.0): suara layar PC memakai AAudio, mouse fisik memakai pointer capture.
         minSdk = 26
         targetSdk = 37
         // Nomor versi harus NAIK tiap rilis supaya Android mau memasang pembaruan; build-android.ps1 mengisinya dari
         // tanggal + menit build. Tanpa variabel itu (build manual) dipakai nilai Tauri.
-        versionCode = System.getenv("CLOUDPC_ANDROID_VERSION_CODE")?.toIntOrNull()
+        versionCode = System.getenv("CGI_ANDROID_VERSION_CODE")?.toIntOrNull()
             ?: tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = System.getenv("CLOUDPC_RS_VERSION")?.takeIf { it.isNotBlank() }
+        versionName = System.getenv("CGI_RS_VERSION")?.takeIf { it.isNotBlank() }
             ?: tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     buildTypes {
         getByName("debug") {
-            if (cloudpcSigned) signingConfig = signingConfigs.getByName("cloudpc")
+            if (releaseSigned) signingConfig = signingConfigs.getByName("rilis")
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
@@ -86,8 +86,8 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    // Layar PC (id.cloudpc.stream): sumber Kotlin-nya milik stream-rs (GPL-3.0) dan dikompilasi dari sana, tidak disalin.
-    // Pustaka Rust-nya (libcloudpc_stream.so) ditaruh build-android.ps1 di jniLibs.
+    // Layar PC (id.cloudgamingindonesia.stream): sumber Kotlin-nya milik stream-rs (GPL-3.0) dan dikompilasi dari sana, tidak disalin.
+    // Pustaka Rust-nya (libcgi_stream.so) ditaruh build-android.ps1 di jniLibs.
     sourceSets.getByName("main") {
         java.srcDir("../../../../stream-rs/android/kotlin")
         kotlin.srcDir("../../../../stream-rs/android/kotlin")

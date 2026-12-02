@@ -47,7 +47,7 @@ impl Http {
         let mut b = Client::builder().timeout(Duration::from_secs(30));
         if let Some(ca) = &cfg.ca_file {
             let pem = std::fs::read(ca).map_err(|e| format!("ca_file tidak terbaca ({ca}): {e}"))?;
-            b = b.use_preconfigured_tls(cloudpc_common::tls::pinned_tls(&pem)?);
+            b = b.use_preconfigured_tls(cgi_common::tls::pinned_tls(&pem)?);
         } else if !cfg.verify_tls {
             b = b.danger_accept_invalid_certs(true);
         }

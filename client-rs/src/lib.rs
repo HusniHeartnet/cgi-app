@@ -1,8 +1,8 @@
-//! Aplikasi pemain CloudPC (Tauri). UI-nya folder yang sama dengan aplikasi Python (client/cloudpc_client/ui), dijembatani
+//! Aplikasi pemain CGI (Tauri). UI-nya folder yang sama dengan aplikasi Python (ui), dijembatani
 //! oleh `shim.js` dan perintah `call`. Lihat client-rs/README.md untuk status fase.
 //!
 //! Mode uji tanpa jendela (dipakai tes kontrak):
-//!   cloudpc-client --config client_config.json --headless-script '[["login",["a@b.id","pw",false]],["me",[]]]'
+//!   cgi-client --config client_config.json --headless-script '[["login",["a@b.id","pw",false]],["me",[]]]'
 //! menjalankan panggilan berurutan pada satu Bridge (token login dipertahankan) dan mencetak array hasilnya.
 //!
 //! Crate ini berbentuk pustaka supaya bisa dimuat aplikasi Android (Tauri mobile, `run` di bawah); program desktop
@@ -13,6 +13,7 @@
 mod android_stream;
 mod bridge;
 mod config;
+mod device;
 mod http;
 mod moonlight;
 mod netcheck;
@@ -104,7 +105,7 @@ fn wait_phase(bridge: &Bridge, phases: &str, timeout_s: f64) -> Value {
 
 /// macOS: file yang disalin dari .dmg unduhan ikut bertanda karantina, termasuk client stream di dalam bundel. Pemain hanya
 /// menyetujui aplikasi utama sekali ("Open Anyway"); begitu aplikasi ini berjalan, tanda karantina seluruh bundel dihapus
-/// supaya CloudPC Stream tidak ikut ditahan Gatekeeper (bundel belum dinotarisasi Apple). Gagal (mis. bundel read-only karena
+/// supaya CGI Stream tidak ikut ditahan Gatekeeper (bundel belum dinotarisasi Apple). Gagal (mis. bundel read-only karena
 /// dijalankan langsung dari dmg) tidak apa-apa.
 #[cfg(target_os = "macos")]
 fn clear_quarantine() {
@@ -126,7 +127,7 @@ fn load_bridge(config: Option<PathBuf>) -> Result<Bridge, String> {
 
 // ---- aplikasi HP (Android) --------------------------------------------------------------------------------------
 // Di HP tidak ada client_config.json di samping program: config dan sertifikat server yang dikunci ditanam saat build
-// (build.rs, variabel CLOUDPC_MOBILE_CONFIG dan CLOUDPC_MOBILE_CA). Tanpa keduanya aplikasi tetap terbangun, tetapi
+// (build.rs, variabel CGI_MOBILE_CONFIG dan CGI_MOBILE_CA). Tanpa keduanya aplikasi tetap terbangun, tetapi
 // menunjuk ke alamat bawaan (localhost) dan hanya berguna untuk uji tampilan.
 #[cfg(mobile)]
 const MOBILE_CONFIG: &str = include_str!(concat!(env!("OUT_DIR"), "/mobile_config.json"));
@@ -259,7 +260,7 @@ pub fn desktop_main() {
 
     let brand = bridge.cfg.brand_name.clone();
     let builder = tauri::Builder::default();
-    // Satu aplikasi saja: membuka CloudPC lagi saat ia tersembunyi di tray cukup menampilkan jendela yang ada. Dua aplikasi
+    // Satu aplikasi saja: membuka CGI lagi saat ia tersembunyi di tray cukup menampilkan jendela yang ada. Dua aplikasi
     // bersamaan = dua mesin sesi yang sama-sama membuka stream. Build debug dilewati supaya alat uji bisa jalan berdampingan
     // dengan aplikasi terpasang (identifier-nya sama).
     #[cfg(not(debug_assertions))]
@@ -277,7 +278,7 @@ pub fn desktop_main() {
                 .initialization_script(SHIM);
             // Pengait uji (HANYA build debug, HANYA bila variabel diisi): port DevTools WebView2 untuk memeriksa UI.
             #[cfg(all(windows, debug_assertions))]
-            let wb = match std::env::var("CLOUDPC_DEBUG_PORT") {
+            let wb = match std::env::var("CGI_DEBUG_PORT") {
                 Ok(port) => wb.additional_browser_args(&format!(
                     "--remote-debugging-port={port} --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection")),
                 Err(_) => wb,
@@ -328,14 +329,30 @@ fn build_tray(app: &tauri::App, brand: &str) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     let open = MenuItem::with_id(app, "open", format!("Buka {brand}"), true, None::<&str>)?;
+    // Layar PC: tampilkan di depan atau perkecil; stream dan sesi tetap jalan (hanya berguna selama sesi berjalan).
+    let show_pc = MenuItem::with_id(app, "show_pc", "Tampilkan layar PC", true, None::<&str>)?;
+    let hide_pc = MenuItem::with_id(app, "hide_pc", "Perkecil layar PC (tetap jalan)", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    #[cfg(windows)]
+    let menu = Menu::with_items(app, &[&open, &show_pc, &hide_pc, &quit])?;
+    #[cfg(not(windows))]
+    let menu = {
+        let _ = (&show_pc, &hide_pc);
+        Menu::with_items(app, &[&open, &quit])?
+    };
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip(brand)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main(app),
+            "show_pc" | "hide_pc" => {
+                let show = event.id().as_ref() == "show_pc";
+                if !app.state::<Arc<Bridge>>().engine.show_stream(show) && show {
+                    // Belum ada layar PC (sesi belum jalan / stream tertutup): buka aplikasi supaya bisa "Sambung lagi".
+                    show_main(app);
+                }
+            }
             "quit" => quit_app(app),
             _ => {}
         })

@@ -1,4 +1,4 @@
-//! Simpan token login "Ingat saya" dengan perlindungan sistem operasi. Port dari client/cloudpc_client/secret_store.py.
+//! Simpan token login "Ingat saya" dengan perlindungan sistem operasi. Port dari aplikasi Python lama (secret_store.py).
 //!
 //! Windows: DPAPI (CryptProtectData), hanya bisa dibuka oleh akun Windows yang sama di komputer yang sama, disimpan di
 //! folder data aplikasi. File-nya `login-rs.dat`, TERPISAH dari `login.dat` aplikasi Python, supaya keduanya bisa dipasang
@@ -61,7 +61,8 @@ impl SecretStore {
 mod keychain {
     use std::process::Command;
 
-    const SERVICE: &str = "CloudPC Rust";
+    const SERVICE: &str = "Cloud Gaming Indonesia";
+    const OLD_SERVICE: &str = "CloudPC Rust"; // nama sebelum ganti merek: dibaca sekali, lalu disimpan dengan nama baru
     const ACCOUNT: &str = "login";
 
     pub fn save(secret: &str) -> bool {
@@ -71,13 +72,23 @@ mod keychain {
             .map_or(false, |o| o.status.success())
     }
 
-    pub fn load() -> Option<String> {
-        let o = Command::new("security").args(["find-generic-password", "-s", SERVICE, "-a", ACCOUNT, "-w"]).output().ok()?;
+    fn find(service: &str) -> Option<String> {
+        let o = Command::new("security").args(["find-generic-password", "-s", service, "-a", ACCOUNT, "-w"]).output().ok()?;
         o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
     }
 
+    pub fn load() -> Option<String> {
+        find(SERVICE).or_else(|| {
+            let old = find(OLD_SERVICE)?;
+            save(&old);
+            Some(old)
+        })
+    }
+
     pub fn clear() {
-        let _ = Command::new("security").args(["delete-generic-password", "-s", SERVICE, "-a", ACCOUNT]).output();
+        for service in [SERVICE, OLD_SERVICE] {
+            let _ = Command::new("security").args(["delete-generic-password", "-s", service, "-a", ACCOUNT]).output();
+        }
     }
 }
 
@@ -105,7 +116,8 @@ mod platform {
     }
 
     const CRYPTPROTECT_UI_FORBIDDEN: u32 = 0x1;
-    const ENTROPY: &[u8] = b"CloudPC Rust login v1"; // tambahan rahasia: blob dari aplikasi lain tidak bisa dibuka di sini
+    const ENTROPY: &[u8] = b"Cloud Gaming Indonesia login v1"; // tambahan rahasia: blob dari aplikasi lain tidak bisa dibuka di sini
+    const OLD_ENTROPY: &[u8] = b"CloudPC Rust login v1"; // sebelum ganti merek: login-rs.dat yang dibawa dari folder data lama
 
     fn blob(data: &[u8]) -> DataBlob {
         DataBlob { cb_data: data.len() as u32, pb_data: data.as_ptr() as *mut u8 }
@@ -123,7 +135,7 @@ mod platform {
     pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
         let (src, entropy) = (blob(data), blob(ENTROPY));
         let mut out = DataBlob { cb_data: 0, pb_data: std::ptr::null_mut() };
-        let descr: Vec<u16> = "CloudPC".encode_utf16().chain(std::iter::once(0)).collect();
+        let descr: Vec<u16> = "Cloud Gaming Indonesia".encode_utf16().chain(std::iter::once(0)).collect();
         // SAFETY: semua pointer hidup selama pemanggilan; DPAPI hanya membaca src/entropy dan mengisi out.
         let ok = unsafe {
             CryptProtectData(&src, descr.as_ptr(), &entropy, std::ptr::null_mut(), std::ptr::null_mut(), CRYPTPROTECT_UI_FORBIDDEN, &mut out)
@@ -131,8 +143,13 @@ mod platform {
         (ok != 0).then(|| take(out))
     }
 
+    /// Blob yang disimpan versi sebelum ganti merek masih terbuka (entropi lama); penyimpanan berikutnya memakai yang baru.
     pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
-        let (src, entropy) = (blob(data), blob(ENTROPY));
+        unprotect_with(data, ENTROPY).or_else(|| unprotect_with(data, OLD_ENTROPY))
+    }
+
+    fn unprotect_with(data: &[u8], entropy: &[u8]) -> Option<Vec<u8>> {
+        let (src, entropy) = (blob(data), blob(entropy));
         let mut out = DataBlob { cb_data: 0, pb_data: std::ptr::null_mut() };
         // SAFETY: lihat protect.
         let ok = unsafe {

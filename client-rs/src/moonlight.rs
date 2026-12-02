@@ -1,4 +1,4 @@
-//! Menjalankan Moonlight / CloudPC Stream lewat command line. Port dari client/cloudpc_client/moonlight.py.
+//! Menjalankan Moonlight / CGI Stream lewat command line. Port dari aplikasi Python lama (moonlight.py).
 //!
 //! Moonlight (moonlight-qt) mendukung, di Windows (Moonlight.exe) maupun macOS (Moonlight.app/Contents/MacOS/Moonlight):
 //!   Moonlight pair <host> --pin <4 digit>
@@ -20,46 +20,16 @@ fn is_mac() -> bool {
     cfg!(target_os = "macos")
 }
 
-/// Client stream yang dibundel bersama aplikasi, urut prioritas: client CloudPC versi Rust (stream-rs, pengganti
-/// Moonlight dengan argumen dan log yang sama), build bermerek (fork moonlight-qt), lalu Moonlight resmi.
+/// Client stream yang dibundel bersama aplikasi. Keputusan pemilik 1 Des 2026: HANYA client buatan sendiri versi Rust
+/// (stream-rs). Moonlight bermerek dan Moonlight resmi yang terpasang di komputer pemain tidak dicari lagi.
 fn bundled_clients() -> Vec<(&'static str, &'static str)> {
     if is_mac() {
-        // Client Rust untuk Mac baru dibuild untuk Apple Silicon (arm64). Aplikasi ini universal: di Mac Intel (bagian x86_64)
-        // client Rust dilewati dan CloudPC Stream (Moonlight bermerek, universal) yang dipakai.
-        let mut clients = vec![("stream", "CloudPC Stream.app/Contents/MacOS/Moonlight"), ("moonlight", "Moonlight.app/Contents/MacOS/Moonlight")];
-        if cfg!(target_arch = "aarch64") {
-            // Sejak 20 Nov 2026 dibungkus sebagai aplikasi (supaya terdaftar di Window Capture TikTok LIVE); bentuk lama
-            // (program lepas) tetap dikenali.
-            clients.insert(0, ("stream-rs", "cloudpc-stream-client"));
-            clients.insert(0, ("stream-rs", "CloudPC Stream Rust.app/Contents/MacOS/cloudpc-stream-client"));
-        }
-        clients
+        // Dibungkus sebagai aplikasi (supaya terdaftar di Window Capture TikTok LIVE); bentuk lama (program lepas) tetap
+        // dikenali. Client Rust untuk Mac baru dibuild untuk Apple Silicon: di Mac Intel berkasnya tidak bisa dijalankan.
+        vec![("stream-rs", "CGI Stream.app/Contents/MacOS/cgi-stream-client"), ("stream-rs", "cgi-stream-client")]
     } else {
-        vec![("stream-rs", "cloudpc-stream-client.exe"), ("stream", "CloudPCStream.exe"), ("moonlight", "Moonlight.exe")]
+        vec![("stream-rs", "cgi-stream-client.exe")]
     }
-}
-
-fn default_paths() -> Vec<PathBuf> {
-    if is_mac() {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        return vec![
-            PathBuf::from("/Applications/Moonlight.app/Contents/MacOS/Moonlight"),
-            home.join("Applications/Moonlight.app/Contents/MacOS/Moonlight"),
-        ];
-    }
-    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
-    vec![
-        PathBuf::from(r"C:\Program Files\Moonlight Game Streaming\Moonlight.exe"),
-        PathBuf::from(r"C:\Program Files (x86)\Moonlight Game Streaming\Moonlight.exe"),
-        PathBuf::from(local).join(r"Programs\Moonlight Game Streaming\Moonlight.exe"),
-    ]
-}
-
-fn in_path(name: &str) -> Option<PathBuf> {
-    let exts: &[&str] = if cfg!(windows) { &[".exe", ""] } else { &[""] };
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths).find_map(|d| exts.iter().map(|e| d.join(format!("{name}{e}"))).find(|p| p.is_file()))
-    })
 }
 
 /// Folder tempat file yang dibundel bersama aplikasi dicari (di samping exe; di macOS juga Contents/Resources).
@@ -84,8 +54,7 @@ pub fn find_moonlight(cfg: &ClientConfig) -> Option<PathBuf> {
             candidates.push(b.join(folder).join(exe));
         }
     }
-    candidates.extend(default_paths());
-    candidates.into_iter().find(|c| c.is_file()).or_else(|| in_path("moonlight").or_else(|| in_path("Moonlight")))
+    candidates.into_iter().find(|c| c.is_file())
 }
 
 // ---- menjalankan ------------------------------------------------------------------------------------------------
@@ -115,7 +84,7 @@ pub struct Proc {
     runner: Runner,
     pub log_path: PathBuf,
     pub stats_reported: bool,
-    /// Stdin client stream CloudPC versi Rust yang berjalan dengan `--persist` (jendela tetap sama saat ganti kualitas dan
+    /// Stdin client stream CGI versi Rust yang berjalan dengan `--persist` (jendela tetap sama saat ganti kualitas dan
     /// saat koneksi putus). `None` untuk Moonlight.
     pub control: Option<ChildStdin>,
 }
@@ -171,6 +140,15 @@ impl Proc {
         stdin.write_all(line.as_bytes()).and_then(|_| stdin.flush()).is_ok()
     }
 
+    /// PID proses stream desktop (None di Android).
+    pub fn pid(&self) -> Option<u32> {
+        match &self.runner {
+            Runner::Child(child) => Some(child.id()),
+            #[cfg(target_os = "android")]
+            Runner::Android(_) => None,
+        }
+    }
+
     pub fn kill(&mut self) {
         if !self.running() {
             return;
@@ -211,9 +189,9 @@ fn stream_values(quality: &Value) -> (String, String, String, String) {
     (get("resolution", "1920x1080"), get("fps", "60"), get("bitrate_kbps", "20000"), codec)
 }
 
-/// Client stream CloudPC versi Rust (bukan Moonlight): mendukung `--persist`.
+/// Client stream CGI versi Rust (bukan Moonlight): mendukung `--persist`.
 fn is_rust_client(exe: &Path) -> bool {
-    exe.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("cloudpc-stream-client"))
+    exe.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("cgi-stream-client"))
 }
 
 pub struct Moonlight {
@@ -253,7 +231,10 @@ impl Moonlight {
         crate::no_window(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| format!("Moonlight tidak bisa dijalankan: {e}"))?;
         #[cfg(windows)]
-        tie_to_app(&child);
+        {
+            tie_to_app(&child);
+            allow_foreground(child.id());
+        }
         let control = child.stdin.take();
         Ok(Proc { runner: Runner::Child(child), log_path, stats_reported: false, control })
     }
@@ -390,16 +371,81 @@ pub fn close_gracefully(proc: &mut Proc, timeout: Duration) {
     proc.kill();
 }
 
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn EnumWindows(cb: extern "system" fn(isize, isize) -> i32, lparam: isize) -> i32;
+    fn GetWindowThreadProcessId(hwnd: isize, pid: *mut u32) -> u32;
+    fn GetClassNameW(hwnd: isize, buf: *mut u16, max: i32) -> i32;
+    fn PostMessageW(hwnd: isize, msg: u32, w: usize, l: isize) -> i32;
+    fn AllowSetForegroundWindow(pid: u32) -> i32;
+    fn ShowWindow(hwnd: isize, cmd: i32) -> i32;
+    fn IsIconic(hwnd: isize) -> i32;
+    fn SetForegroundWindow(hwnd: isize) -> i32;
+    fn BringWindowToTop(hwnd: isize) -> i32;
+}
+
+/// Izinkan proses stream menjadi jendela paling depan. Windows hanya membolehkan proses yang sedang di depan (aplikasi
+/// CGI, yang baru diklik "Mulai sesi") membawa jendelanya ke depan; tanpa izin ini jendela stream bisa terbuka DI
+/// BELAKANG aplikasi CGI (temuan pemilik 28-30 Nov 2026). Izin berlaku sampai input pengguna berikutnya.
+#[cfg(windows)]
+fn allow_foreground(pid: u32) {
+    // SAFETY: panggilan Win32 tanpa pointer.
+    unsafe {
+        AllowSetForegroundWindow(pid);
+    }
+}
+
+/// Tampilkan (pulihkan + bawa ke depan) atau perkecil jendela stream yang sedang berjalan. Stream tetap jalan saat
+/// diperkecil. Dipanggil dari menu tray, jadi aplikasi sedang punya hak membawa jendela ke depan. False = tidak ada jendela.
+#[cfg(windows)]
+pub fn show_stream(proc: &mut Proc, show: bool) -> bool {
+    if !proc.running() {
+        return false;
+    }
+    let Some(pid) = proc.pid() else { return false };
+    let windows = stream_windows(pid);
+    const SW_MINIMIZE: i32 = 6;
+    const SW_RESTORE: i32 = 9;
+    // SAFETY: handle jendela baru saja ditemukan; fungsi Win32 menolak handle yang sudah tidak berlaku.
+    unsafe {
+        allow_foreground(pid);
+        for &h in &windows {
+            if show {
+                if IsIconic(h) != 0 {
+                    ShowWindow(h, SW_RESTORE);
+                }
+                BringWindowToTop(h);
+                SetForegroundWindow(h);
+            } else {
+                ShowWindow(h, SW_MINIMIZE);
+            }
+        }
+    }
+    !windows.is_empty()
+}
+
+#[cfg(not(windows))]
+pub fn show_stream(_proc: &mut Proc, _show: bool) -> bool {
+    false
+}
+
 /// Kirim WM_CLOSE ke jendela SDL milik proses `pid`. True bila ada jendela yang dikirimi.
 #[cfg(windows)]
 fn post_close(pid: u32) -> bool {
-    #[link(name = "user32")]
-    extern "system" {
-        fn EnumWindows(cb: extern "system" fn(isize, isize) -> i32, lparam: isize) -> i32;
-        fn GetWindowThreadProcessId(hwnd: isize, pid: *mut u32) -> u32;
-        fn GetClassNameW(hwnd: isize, buf: *mut u16, max: i32) -> i32;
-        fn PostMessageW(hwnd: isize, msg: u32, w: usize, l: isize) -> i32;
+    let found = stream_windows(pid);
+    // SAFETY: PostMessageW hanya memakai handle yang baru ditemukan.
+    unsafe {
+        for h in &found {
+            PostMessageW(*h, 0x0010, 0, 0); // WM_CLOSE
+        }
     }
+    !found.is_empty()
+}
+
+/// Jendela stream ("SDL_app", juga nama kelas jendela client Rust) milik proses `pid`.
+#[cfg(windows)]
+fn stream_windows(pid: u32) -> Vec<isize> {
     struct Search {
         pid: u32,
         found: Vec<isize>,
@@ -422,14 +468,11 @@ fn post_close(pid: u32) -> bool {
         1
     }
     let mut s = Search { pid, found: vec![] };
-    // SAFETY: lihat cb; PostMessageW hanya memakai handle yang baru ditemukan.
+    // SAFETY: lihat cb.
     unsafe {
         EnumWindows(cb, &mut s as *mut Search as isize);
-        for h in &s.found {
-            PostMessageW(*h, 0x0010, 0, 0); // WM_CLOSE
-        }
     }
-    !s.found.is_empty()
+    s.found
 }
 
 /// Akhir log Moonlight untuk pesan error.
@@ -647,8 +690,8 @@ mod tests {
 
     #[test]
     fn rust_client_gets_persist_and_quality_line() {
-        assert!(is_rust_client(Path::new("C:/x/stream-rs/cloudpc-stream-client.exe")));
-        assert!(is_rust_client(Path::new("/Applications/CloudPC Rust.app/Contents/Resources/stream-rs/cloudpc-stream-client")));
+        assert!(is_rust_client(Path::new("C:/x/stream-rs/cgi-stream-client.exe")));
+        assert!(is_rust_client(Path::new("/Applications/Cloud Gaming Indonesia.app/Contents/Resources/stream-rs/cgi-stream-client")));
         assert!(!is_rust_client(Path::new("C:/x/stream/CloudPCStream.exe")));
         let q = serde_json::json!({"resolution": "1280x720", "fps": 120, "bitrate_kbps": 8000, "codec": "HEVC"});
         assert_eq!(quality_line(&q), "quality --resolution 1280x720 --fps 120 --bitrate 8000 --video-codec HEVC

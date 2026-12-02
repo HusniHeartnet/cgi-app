@@ -1,4 +1,4 @@
-package id.cloudpc.app
+package id.cloudgamingindonesia.app
 
 import android.graphics.Color
 import android.os.Bundle

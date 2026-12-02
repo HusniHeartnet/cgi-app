@@ -1,6 +1,6 @@
 """Uji asap jendela Tauri: buka aplikasi, tunggu UI lama selesai boot lewat jembatan, periksa lewat DevTools (CDP).
 
-Pakai: cargo build -p cloudpc-client; python client-rs/tools/gui_smoke.py
+Pakai: cargo build -p cgi-client; python client-rs/tools/gui_smoke.py
 Membuka jendela sebentar (config dan folder data sementara; tidak menyentuh preferensimu atau server).
 """
 import json
@@ -14,12 +14,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cdp import WS, page_target  # noqa: E402
 
-EXE = Path(__file__).resolve().parents[2] / "target" / "debug" / "cloudpc-client.exe"
+EXE = Path(__file__).resolve().parents[2] / "target" / "debug" / "cgi-client.exe"
 PORT = 9333
 tmp = Path(tempfile.mkdtemp(prefix="cpc-gui-"))
-(tmp / "client_config.json").write_text(json.dumps({"api_url": "http://127.0.0.1:9", "brand_name": "CloudPC"}))
-env = {**os.environ, "CLOUDPC_APP_DATA": str(tmp / "appdata"), "CLOUDPC_CLIENT_CONFIG": str(tmp / "client_config.json"),
-       "CLOUDPC_DEBUG_PORT": str(PORT)}
+(tmp / "client_config.json").write_text(json.dumps({"api_url": "http://127.0.0.1:9", "brand_name": "CGI"}))
+env = {**os.environ, "CGI_APP_DATA": str(tmp / "appdata"), "CGI_CLIENT_CONFIG": str(tmp / "client_config.json"),
+       "CGI_DEBUG_PORT": str(PORT)}
 proc = subprocess.Popen([str(EXE)], env=env)
 try:
     target = page_target(PORT)

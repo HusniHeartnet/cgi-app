@@ -148,7 +148,7 @@ impl Bridge {
             "resume_login" => Ok(self.resume_login()),
             // Lupa password: minta kode (admin mengirimnya lewat WhatsApp/email), lalu ganti password dengan kode itu dan masuk.
             "forgot_password" => match self.call(Method::POST, "/auth/forgot", Some(json!({"email": arg_str(a, 0)}))) {
-                Err(e) if e.status == Some(404) => Err(ApiError::new("Server ini belum mendukung lupa password. Hubungi admin CloudPC.")),
+                Err(e) if e.status == Some(404) => Err(ApiError::new("Server ini belum mendukung lupa password. Hubungi admin CGI.")),
                 r => r.map(|_| Value::Null),
             },
             "reset_password" => {
@@ -195,6 +195,11 @@ impl Bridge {
                 Ok(Value::Null)
             }
             "me" => self.call(Method::GET, "/me", None),
+            // Aktifkan coba gratis (sekali per akun dan per perangkat); menjawab seperti "me".
+            "claim_trial" => match self.call(Method::POST, "/me/trial", Some(json!({"device_id": crate::device::device_id()}))) {
+                Err(e) if e.status == Some(404) => Err(ApiError::new("Server ini belum mendukung coba gratis.")),
+                r => r,
+            },
             "occupancy" => {
                 // Nama pool dibatasi huruf kecil/angka/-/_ (sama dengan aturan `set-pool`), jadi aman ditaruh di URL.
                 let pool = a.first().and_then(Value::as_str).filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')).unwrap_or("gaming");
