@@ -7,6 +7,7 @@
 //! - lainnya (Android, atau bila dua di atas tidak terbaca): berkas acak `device.id` di folder data aplikasi. Ini hilang
 //!   bila data aplikasi dihapus, jadi di Android pencegahannya lebih lemah (ANDROID_ID lewat Kotlin belum dibuat).
 //! Dipakai hanya saat pemain mengaktifkan coba gratis; disebut di kebijakan privasi.
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
@@ -52,8 +53,8 @@ fn parse_ioreg(text: &str) -> Option<String> {
 }
 
 /// Pengenal cadangan: dibuat sekali, disimpan di folder data aplikasi.
-fn stored_id() -> String {
-    let path = crate::paths::app_data_dir().join("device.id");
+fn stored_id(data_dir: &Path) -> String {
+    let path = data_dir.join("device.id");
     if let Ok(s) = std::fs::read_to_string(&path) {
         let s = s.trim().to_string();
         if s.len() >= 32 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -72,10 +73,10 @@ fn stored_id() -> String {
 }
 
 /// Pengenal perangkat yang dikirim ke server (64 karakter heksadesimal).
-pub fn device_id() -> String {
+pub fn device_id(data_dir: &Path) -> String {
     let raw = match hardware_id() {
         Some(id) => format!("hw:{id}"),
-        None => format!("app:{}", stored_id()),
+        None => format!("app:{}", stored_id(data_dir)),
     };
     hex(&Sha256::digest(format!("cgi-device:{raw}").as_bytes()))
 }
@@ -100,7 +101,9 @@ mod tests {
 
     #[test]
     fn device_id_is_a_stable_hash() {
-        let (a, b) = (device_id(), device_id());
+        let dir = std::env::temp_dir().join(format!("cgi-device-test-{}", std::process::id()));
+        let (a, b) = (device_id(&dir), device_id(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(a, b);
         assert_eq!(a.len(), 64);
         assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));

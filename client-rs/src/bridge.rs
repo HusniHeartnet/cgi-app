@@ -196,7 +196,7 @@ impl Bridge {
             }
             "me" => self.call(Method::GET, "/me", None),
             // Aktifkan coba gratis (sekali per akun dan per perangkat); menjawab seperti "me".
-            "claim_trial" => match self.call(Method::POST, "/me/trial", Some(json!({"device_id": crate::device::device_id()}))) {
+            "claim_trial" => match self.call(Method::POST, "/me/trial", Some(json!({"device_id": crate::device::device_id(&self.state_dir)}))) {
                 Err(e) if e.status == Some(404) => Err(ApiError::new("Server ini belum mendukung coba gratis.")),
                 r => r,
             },
