@@ -48,6 +48,32 @@ pub fn no_window(cmd: &mut std::process::Command) {
 }
 
 /// Semua panggilan UI lewat sini. Panggilan jaringan dan dialog memblokir, jadi dijalankan di thread terpisah.
+/// Buka alamat https di browser bawaan (halaman bayar Midtrans). Hanya https, tanpa lewat shell.
+pub fn open_url(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://") || url.chars().any(|c| c.is_whitespace() || c == '"') {
+        return Err("alamat tidak valid".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        android_stream::open_url(url)
+    }
+    #[cfg(windows)]
+    {
+        let mut cmd = std::process::Command::new("rundll32");
+        cmd.args(["url.dll,FileProtocolHandler", url]);
+        no_window(&mut cmd);
+        cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
+    {
+        std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
 #[tauri::command]
 async fn call(app: tauri::AppHandle, bridge: tauri::State<'_, Arc<Bridge>>, name: String, args: Vec<Value>) -> Result<Value, String> {
     let b = bridge.inner().clone();

@@ -2,6 +2,7 @@ package id.cloudgamingindonesia.app
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
@@ -74,6 +75,21 @@ class StreamPlugin(private val activity: Activity) : Plugin(activity) {
      * pemasangan diam-diam: yang dibuka adalah pemasang sistem, dan pemain menekan "Update" di sana. Pertama kali, Android
      * juga meminta izin "pasang aplikasi dari sumber ini" untuk aplikasi ini.
      */
+    /** Buka alamat https (halaman bayar Midtrans) di browser HP. */
+    @Command
+    fun openUrl(invoke: Invoke) {
+        val url = invoke.getArgs().optString("url")
+        if (!url.startsWith("https://")) { invoke.reject("Alamat tidak valid"); return }
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                invoke.resolve(JSObject())
+            } catch (e: Throwable) {
+                invoke.reject("Browser tidak bisa dibuka: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
     @Command
     fun installApk(invoke: Invoke) {
         try {

@@ -366,3 +366,12 @@ body.is-mobile #q-bitrate { display: none; }
 .trial-note { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 194, 77, .07); font-size: 13.5px; line-height: 1.5; display: grid; gap: 6px; }
 .trial-prices { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .trial-prices b { color: var(--gold, #ffc24d); }
+
+/* Langganan (Midtrans) di tab Akun */
+.buy-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 10px 0; }
+.buy-plan { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; }
+.buy-plan .buy-price { font-size: 22px; font-weight: 800; }
+.buy-plan .btn { margin-top: 6px; }
+#buy-status:empty { display: none; }
+#buy-btn { margin-top: 10px; }
+.trial-note #trial-buy { display: block; margin-top: 6px; }

@@ -46,6 +46,11 @@ pub fn install_apk(path: &std::path::Path) -> Result<(), String> {
     call("installApk", json!({"path": path.to_string_lossy()})).map(|_| ())
 }
 
+/// Buka alamat https di browser HP (halaman bayar Midtrans).
+pub fn open_url(url: &str) -> Result<(), String> {
+    call("openUrl", json!({"url": url})).map(|_| ())
+}
+
 pub enum Job {
     /// Pairing berjalan di thread sendiri (memblokir sampai PC menerima PIN); hasilnya kode keluar 0/1.
     Pair { thread: Option<JoinHandle<i32>>, code: Option<i32> },

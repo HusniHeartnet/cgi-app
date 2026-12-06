@@ -144,6 +144,7 @@
           <div class="play-cta">
             <button class="btn primary big" id="start-btn">Mulai sesi</button>
             <div class="hint" id="start-hint"></div>
+            <button type="button" class="btn hidden" id="buy-btn">Lihat paket langganan</button>
           </div>
           <img class="play-mascot" src="crimmy.png" alt="">
 
@@ -169,6 +170,7 @@
             <b>Kamu memakai coba gratis.</b> Kalau mau lanjut setelahnya:
             <span class="trial-prices"><span><b>Rp350.000</b> per bulan, sekitar 4 jam per hari</span><span><b>Rp3.500.000</b> per tahun</span></span>
             <span class="muted">Tidak ada tagihan otomatis. Coba gratis selesai, akunmu tetap ada.</span>
+            <button type="button" class="link" id="trial-buy">Lihat paket langganan</button>
           </div>
         </section>
 
@@ -197,6 +199,14 @@
     <div class="tab hidden" id="tab-account">
       <div class="page-head"><h1>Akun</h1></div>
       <div class="grid">
+        <div class="card buy-card" id="buy-card">
+          <div class="card-head"><h2>Langganan</h2></div>
+          <p class="muted small" id="buy-current"></p>
+          <div class="buy-plans" id="buy-plans"></div>
+          <div class="small" id="buy-status"></div>
+          <p class="muted small">Bayar dengan QRIS, transfer bank, atau e-wallet lewat Midtrans; halaman bayar terbuka di browser.
+            Paket aktif otomatis begitu pembayaran diterima. Tidak ada tagihan otomatis; membeli paket yang sama lagi menambah masa berlakunya.</p>
+        </div>
         <div class="card only-mobile">
           <div class="card-head"><h2>Akun ini</h2></div>
           <div class="user" id="user-email-m"></div>

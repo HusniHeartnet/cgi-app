@@ -311,6 +311,7 @@ function clearAccountData() {
 }
 
 function showApp() {
+  setTimeout(resumeOrderWatch, 0);
   clearAccountData();
   $("view-login").classList.add("hidden");
   $("view-app").classList.remove("hidden");
@@ -361,7 +362,7 @@ function render() {
       (q.window_left != null ? ` · jam paket aktif` : "") +
       (!unlimited && q.resets_at ? ` · reset ${fmtClock(q.resets_at)} ${q.tz_label || ""}`.trimEnd() : "") +
       ` · paket berakhir dalam ${Math.floor(q.subscription_left / 86400)} hari`
-    : "Hubungi admin untuk mengaktifkan paket.";
+    : "Belum ada paket aktif. Pilih paket langganan untuk mulai main.";
 
   if (PROFILE) {
     const used = PROFILE.used_gb, total = PROFILE.storage_gb;
@@ -398,6 +399,8 @@ function render() {
     $("quota-detail").textContent = "Belum diaktifkan. Coba gratis berlaku sekali per orang dan per perangkat.";
   }
   $("trial-note").classList.toggle("hidden", !trial && !/trial|coba/i.test(q.plan_name || ""));
+  // Belum punya paket dan tidak sedang ditawari coba gratis: arahkan ke langganan.
+  $("buy-btn").classList.toggle("hidden", !!live || !!q.has_plan || !!(trial && trial.available));
   if (UPDATE && UPDATE.required && UPDATE.update_available) {
     $("start-btn").disabled = true;
     $("start-hint").textContent = "Update aplikasi dulu";
@@ -1044,6 +1047,75 @@ document.querySelectorAll(".nav").forEach((b) => (b.onclick = () => {
   else refresh().catch(() => {});
 }));
 
+/* ---------- langganan (Midtrans) ---------- */
+const ORDER_KEY = "cgi_pending_order";
+let ORDER_TIMER = null;
+function goTab(name) { const b = document.querySelector(`.nav[data-tab="${name}"]`); if (b) b.click(); }
+$("buy-btn").onclick = () => goTab("account");
+$("trial-buy").onclick = () => goTab("account");
+
+async function loadPlans() {
+  const box = $("buy-plans"), q = (ME && ME.quota) || {};
+  $("buy-current").textContent = q.has_plan ? `Paket aktif: ${q.plan_name || "-"}${q.subscription_left > 0 && q.subscription_left < 1e8 ? ` sampai ${new Date(Date.now() + q.subscription_left * 1000).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}` : ""}.` : "Belum ada paket aktif.";
+  let d;
+  try { d = await api("plans"); } catch (e) { box.textContent = ""; $("buy-status").textContent = e.message; return; }
+  if (!d.open || !d.plans.length) { box.textContent = ""; $("buy-status").textContent = "Pembayaran belum dibuka. Sebentar lagi ya."; return; }
+  box.innerHTML = d.plans.map((p) => {
+    const items = [];
+    if (p.daily_hours) items.push(`Sekitar ${String(p.daily_hours).replace(".", ",")} jam per hari`);
+    if (p.total_hours) items.push(`${String(p.total_hours).replace(".", ",")} jam selama masa berlaku`);
+    if (p.window) items.push(`Pukul ${esc(p.window)}`);
+    items.push(`Berlaku ${p.days} hari`);
+    return `<div class="buy-plan"><b>${esc(p.name)}</b><div class="buy-price">${rupiah(p.price_idr)}</div>
+      <div class="muted small">${items.join(" · ")}</div>
+      <button type="button" class="btn primary" data-buy="${esc(p.code)}">Bayar ${rupiah(p.price_idr)}</button></div>`;
+  }).join("");
+  box.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => buy(b.dataset.buy, b)));
+}
+
+async function buy(code, btn) {
+  btn.disabled = true;
+  $("buy-status").textContent = "Membuka halaman bayar...";
+  try {
+    const o = await api("checkout", code);
+    try { localStorage.setItem(ORDER_KEY, o.order_id); } catch (e) {}
+    $("buy-status").textContent = "Halaman bayar terbuka di browser. Selesaikan pembayarannya; paket aktif otomatis di sini.";
+    watchOrder(o.order_id);
+  } catch (e) { $("buy-status").textContent = e.message; }
+  btn.disabled = false;
+}
+
+function watchOrder(id) {
+  clearTimeout(ORDER_TIMER);
+  const until = Date.now() + 30 * 60e3;
+  const tick = async () => {
+    let o;
+    try { o = await api("order_status", id); } catch (e) { ORDER_TIMER = setTimeout(tick, 10e3); return; }
+    if (o.status === "paid") {
+      try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
+      if (o.me) { ME = o.me; render(); }
+      $("buy-status").textContent = `Pembayaran diterima. Paket ${o.plan_name || o.plan} sudah aktif.`;
+      toast("Pembayaran diterima, paket sudah aktif. Selamat main!", 6000);
+      loadPlans();
+      return;
+    }
+    if (["expired", "cancelled", "failed"].includes(o.status)) {
+      try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
+      $("buy-status").textContent = { expired: "Pembayaran kedaluwarsa.", cancelled: "Pembayaran dibatalkan.", failed: "Pembayaran gagal." }[o.status] + " Kamu bisa mencoba lagi.";
+      return;
+    }
+    if (Date.now() < until) ORDER_TIMER = setTimeout(tick, 5e3);
+  };
+  tick();
+}
+
+function resumeOrderWatch() {
+  let id = null;
+  try { id = localStorage.getItem(ORDER_KEY); } catch (e) {}
+  if (id && ME) watchOrder(id);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeOrderWatch(); });
+
 /* ---------- akun: profil & password ---------- */
 // Pilih provider di <select>; nama di luar daftar ditampilkan sebagai "Lainnya" + isian bebas.
 function setIsp(sel, other, wrap, value) {
@@ -1063,6 +1135,7 @@ function syncLocationFromAccount() {
 
 function fillAccount() {
   const u = ME.user;
+  loadPlans();
   $("acc-email").value = u.email;
   $("acc-name").value = u.name || "";
   $("acc-city").value = u.city || "";
