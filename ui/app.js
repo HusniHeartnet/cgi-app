@@ -516,6 +516,13 @@ async function netCheck() {
   }
 }
 
+// Warna ping di aplikasi: di bawah 70 ms hijau, di atas 240 ms merah, di antaranya kuning.
+function pingClass(ms) {
+  if (ms == null) return "";
+  return ms < 70 ? "ping-ok" : ms > 240 ? "ping-bad" : "ping-mid";
+}
+function pingHtml(ms) { return `<b class="${pingClass(ms)}">${ms} ms</b>`; }
+
 function renderNet() {
   if (!NET) return;
   const routes = NET.routes || [];
@@ -523,7 +530,7 @@ function renderNet() {
   if (sel !== "auto" && !routes.some((r) => r.id === sel)) sel = "auto";  // jalur pilihan sudah tidak ada
   const cur = routes.find((r) => r.id === (sel === "auto" ? NET.auto : sel)) || NET;
   $("net-rtt").innerHTML = cur.rtt_ms == null ? "Tidak terjangkau" : `${cur.rtt_ms} ms`;
-  $("net-rtt").className = `big-num verdict-${cur.verdict}`;
+  $("net-rtt").className = `big-num ${pingClass(cur.rtt_ms)}`;
   $("net-detail").textContent = `${cur.advice} Jitter ${cur.jitter_ms ?? "-"} ms, paket hilang ${cur.loss_pct ?? "-"}%.`;
   wifiHint(cur);
   $("net-routes").classList.toggle("hidden", !routes.length);
@@ -531,17 +538,18 @@ function renderNet() {
   const autoLabel = (routes.find((r) => r.id === NET.auto) || {}).label;
   const item = (id, title, info, disabled) => `<label class="route${disabled ? " disabled" : ""}">
       <input type="radio" name="route" value="${esc(id)}"${id === sel ? " checked" : ""}${disabled ? " disabled" : ""}>
-      <span class="route-name">${esc(title)}</span><span class="muted small">${esc(info)}</span></label>`;
-  const info = (r) => r.rtt_ms == null ? "tidak tersedia" : `${r.rtt_ms} ms · ${r.verdict === "bagus" ? "stabil" : r.verdict}`;
+      <span class="route-name">${esc(title)}</span><span class="muted small">${info}</span></label>`;
+  // `info` di sini sudah berupa HTML (angka ping berwarna); teks bebas dari luar di-esc() sebelum dikirim.
+  const info = (r) => r.rtt_ms == null ? "tidak tersedia" : `${pingHtml(r.rtt_ms)} · ${esc(r.verdict === "bagus" ? "stabil" : r.verdict)}`;
   // Jalur lokal hanya ada di daftar bila terdeteksi: tampilkan perbandingannya dengan relay supaya terlihat untungnya.
   const lan = routes.find((r) => r.kind === "local" && r.rtt_ms != null);
   const relay = routes.find((r) => r.kind === "relay" && r.rtt_ms != null);
   const lanBanner = lan
-    ? `<div class="route-lan">Kamu satu jaringan dengan PC ini. Koneksi lokal terdeteksi: <b>${lan.rtt_ms} ms</b>` +
-      (relay ? ` (lewat ${esc(relay.label)}: ${relay.rtt_ms} ms)` : "") + `</div>`
+    ? `<div class="route-lan">Kamu satu jaringan dengan PC ini. Koneksi lokal terdeteksi: ${pingHtml(lan.rtt_ms)}` +
+      (relay ? ` (lewat ${esc(relay.label)}: ${pingHtml(relay.rtt_ms)})` : "") + `</div>`
     : "";
   $("net-routes").innerHTML = lanBanner +
-    item("auto","Otomatis (disarankan)", autoLabel ? `sekarang: ${autoLabel}` : "tidak ada jalur terjangkau", false) +
+    item("auto","Otomatis (disarankan)", esc(autoLabel ? `sekarang: ${autoLabel}` : "tidak ada jalur terjangkau"), false) +
     routes.map((r) => item(r.id, r.label, info(r), r.rtt_ms == null)).join("");
   $("net-routes").querySelectorAll("input").forEach((el) => el.addEventListener("change", () => {
     prefs.route = el.value;

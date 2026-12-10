@@ -125,19 +125,14 @@ pub fn pair(host: &str, pin: &str, log: PathBuf) -> Result<Proc, String> {
 }
 
 /// Buka layar stream. `resolution` "1280x720", sisanya angka sebagai teks (sama dengan argumen client desktop).
-pub fn stream(host: &str, app: &str, resolution: &str, fps: &str, bitrate_kbps: &str, codec: &str, log: PathBuf) -> Result<Proc, String> {
+/// `p2p`: bila true, payload memuat `"p2p": true` (video/audio langsung lewat IPv6 bila kedua sisi punya IPv6 global). Kunci itu
+/// SENGAJA tidak ada bila false, jadi sisi Kotlin/JNI yang belum mengenalnya tetap menerima payload yang persis sama seperti dulu.
+pub fn stream(host: &str, app: &str, resolution: &str, fps: &str, bitrate_kbps: &str, codec: &str, p2p: bool, log: PathBuf) -> Result<Proc, String> {
     let (width, height) = resolution.split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))).unwrap_or((1280, 720));
     if let Some(dir) = log.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::remove_file(&log); // statistik stream sebelumnya tidak boleh terbaca sebagai milik stream ini
-    call(
-        "start",
-        json!({
-            "host": host, "app": app, "width": width, "height": height,
-            "fps": fps.parse::<u32>().unwrap_or(60), "bitrateKbps": bitrate_kbps.parse::<u32>().unwrap_or(8000),
-            "codec": codec, "logPath": log.to_string_lossy(),
-        }),
-    )?;
+    call("start", crate::moonlight::start_payload(host, app, width, height, fps, bitrate_kbps, codec, p2p, &log))?;
     Ok(Proc::android(Job::Stream { code: None }, log))
 }

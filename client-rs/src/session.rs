@@ -483,7 +483,9 @@ impl SessionEngine {
             }
             self.set(Some("connecting"), Some(msg), |_| {});
             let opened = Instant::now();
-            *self.proc.lock().unwrap() = Some(self.moonlight()?.stream(&host, &quality).map_err(ApiError::new)?);
+            // P2P IPv6 hanya bila server mengizinkan untuk sesi ini (`p2p: true` di tampilan sesi: CGI_P2P=1 + host mampu).
+            let p2p = self.state.lock().unwrap().session.as_ref().is_some_and(|s| s["p2p"] == json!(true));
+            *self.proc.lock().unwrap() = Some(self.moonlight()?.stream(&host, &quality, p2p).map_err(ApiError::new)?);
             if first {
                 let s = self.call(Method::POST, &format!("/sessions/{sid}/stream-started"), None)?;
                 self.set_session(&s);

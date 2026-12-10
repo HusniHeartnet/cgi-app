@@ -189,6 +189,35 @@ fn stream_values(quality: &Value) -> (String, String, String, String) {
     (get("resolution", "1920x1080"), get("fps", "60"), get("bitrate_kbps", "20000"), codec)
 }
 
+/// Payload perintah `start` ke plugin Android. Kunci `"p2p"` SENGAJA tidak ada bila false, jadi sisi Kotlin/JNI yang belum
+/// mengenalnya menerima payload yang persis sama seperti dulu. (Di sini, bukan di `android_stream`, supaya teruji di desktop.)
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn start_payload(host: &str, app: &str, width: u32, height: u32, fps: &str, bitrate_kbps: &str, codec: &str, p2p: bool, log: &Path) -> Value {
+    let mut v = json!({
+        "host": host, "app": app, "width": width, "height": height,
+        "fps": fps.parse::<u32>().unwrap_or(60), "bitrateKbps": bitrate_kbps.parse::<u32>().unwrap_or(8000),
+        "codec": codec, "logPath": log.to_string_lossy(),
+    });
+    if p2p {
+        v["p2p"] = json!(true);
+    }
+    v
+}
+
+/// Argumen tambahan di ujung baris perintah stream: `--persist` hanya untuk client Rust, dan `--p2p` hanya untuk client Rust
+/// DAN bila server mengizinkan (sesi memuat `p2p: true`). Moonlight tidak pernah mendapatkan salah satunya.
+fn rust_client_flags(is_rust: bool, p2p: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    if is_rust {
+        out.push("--persist".to_string());
+        if p2p {
+            out.push("--p2p".to_string());
+        }
+    }
+    out
+}
+
 /// Client stream CGI versi Rust (bukan Moonlight): mendukung `--persist`.
 fn is_rust_client(exe: &Path) -> bool {
     exe.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("cgi-stream-client"))
@@ -246,16 +275,19 @@ impl Moonlight {
         self.popen(build_args(&self.pair_args, &[("host", host.into()), ("pin", pin.into())]), "pair")
     }
 
-    pub fn stream(&self, host: &str, quality: &Value) -> Result<Proc, String> {
+    /// `p2p`: server mengizinkan video/audio langsung lewat IPv6 (sesi memuat `p2p: true`). Hanya dipakai client stream CGI
+    /// versi Rust; Moonlight tidak pernah menerimanya. Kegagalan p2p ditangani di dalam client (mundur ke relay) dan tidak
+    /// pernah menutup stream, jadi tidak memicu aturan "stream tertutup cepat -> pindah ke relay" di `session.rs`.
+    pub fn stream(&self, host: &str, quality: &Value, p2p: bool) -> Result<Proc, String> {
         let (resolution, fps, bitrate, codec) = stream_values(quality);
         #[cfg(target_os = "android")]
-        return crate::android_stream::stream(host, &self.app_name, &resolution, &fps, &bitrate, &codec, self.log_dir.join("moonlight-stream.log"));
+        return crate::android_stream::stream(host, &self.app_name, &resolution, &fps, &bitrate, &codec, p2p, self.log_dir.join("moonlight-stream.log"));
         #[cfg(not(target_os = "android"))]
-        self.stream_process(host, quality, (resolution, fps, bitrate, codec))
+        self.stream_process(host, quality, (resolution, fps, bitrate, codec), p2p)
     }
 
     #[cfg_attr(target_os = "android", allow(dead_code))]
-    fn stream_process(&self, host: &str, quality: &Value, (resolution, fps, bitrate, codec): (String, String, String, String)) -> Result<Proc, String> {
+    fn stream_process(&self, host: &str, quality: &Value, (resolution, fps, bitrate, codec): (String, String, String, String), p2p: bool) -> Result<Proc, String> {
         let display_mode = match &quality["display_mode"] {
             Value::String(s) => s.clone(),
             _ => "fullscreen".to_string(),
@@ -268,9 +300,7 @@ impl Moonlight {
         // Client Rust: satu jendela untuk seluruh sesi (sambung ulang otomatis + ganti kualitas lewat stdin), supaya
         // Window Capture TikTok LIVE/OBS tidak kehilangan jendelanya (temuan tester Mac 20 Nov 2026).
         let persistent = is_rust_client(&self.exe);
-        if persistent {
-            args.push("--persist".into());
-        }
+        args.extend(rust_client_flags(persistent, p2p));
         self.popen_with(args, "stream", persistent)
     }
 }
@@ -523,6 +553,54 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Jalur UDP video/audio (P2P IPv6) dari log client stream CGI. Client menulis baris "Jalur UDP: langsung|relay (alasan)" tiap
+/// perubahan keadaan jalur, dan di blok statistik akhir (`UdpReport::stats_line`) "UDP direct path time: X s (N switches)".
+/// Baris itu satu-satunya sumber ringkasan (baris "Ringkasan: jalur UDP ..." berisi angka yang sama dan sengaja diabaikan
+/// supaya tidak terhitung dua kali). Bila stream di-kill sebelum blok statistik, perpindahan dihitung dari baris "Jalur UDP:"
+/// sebagai perubahan nyata relay <-> langsung (baris relay awal/"tidak menjawab" bukan perpindahan). Log Moonlight dan client
+/// tanpa --p2p tidak punya baris itu, jadi tidak ada field `udp_*` sama sekali (bentuk laporan lama tidak berubah).
+#[derive(Default)]
+struct UdpPath {
+    last: Option<&'static str>,
+    /// Perpindahan nyata yang terlihat dari baris "Jalur UDP:" (keadaan awal selalu relay).
+    switch_lines: u64,
+    direct_s: Option<f64>,
+    switches: Option<u64>,
+}
+
+impl UdpPath {
+    fn feed(&mut self, line: &str) {
+        static SWITCH: OnceLock<Regex> = OnceLock::new();
+        static STATS: OnceLock<Regex> = OnceLock::new();
+        if let Some(pos) = line.find("UDP direct path time:") {
+            if let Some(m) = re(&STATS, r"^UDP direct path time: ([\d.]+) s \((\d+) switches\)").captures(&line[pos..]) {
+                self.direct_s = Some(self.direct_s.unwrap_or(0.0) + m[1].parse::<f64>().unwrap_or(0.0));
+                self.switches = Some(self.switches.unwrap_or(0) + m[2].parse::<u64>().unwrap_or(0));
+            }
+            return;
+        }
+        let Some(pos) = line.find("Jalur UDP") else { return };
+        if let Some(m) = re(&SWITCH, r"^Jalur UDP: (langsung|relay)\b").captures(&line[pos..]) {
+            let now = if &m[1] == "langsung" { "langsung" } else { "relay" };
+            if self.last.unwrap_or("relay") != now {
+                self.switch_lines += 1;
+            }
+            self.last = Some(now);
+        }
+    }
+
+    fn put(&self, info: &mut Map<String, Value>) {
+        if self.last.is_none() && self.direct_s.is_none() {
+            return;
+        }
+        info.insert("udp_path".into(), json!(self.last.unwrap_or("relay")));
+        info.insert("udp_switches".into(), json!(self.switches.unwrap_or(self.switch_lines)));
+        if let Some(d) = self.direct_s {
+            info.insert("udp_direct_s".into(), json!(d.round() as u64));
+        }
+    }
+}
+
 /// Ringkas log stream Moonlight. Selalu mengembalikan objek; `has_stats` false bila Moonlight tidak sempat menulis
 /// statistik (di-kill, atau tidak ada frame yang diterima).
 pub fn parse_stream_log(text: &str) -> Value {
@@ -551,9 +629,11 @@ pub fn parse_stream_log(text: &str) -> Value {
     let mut blocks: Vec<Map<String, Value>> = vec![];
     let (mut last_t, mut seg_start, mut cur): (i64, Option<i64>, Option<Map<String, Value>>) = (0, None, None);
     let num = |m: &regex::Captures, i: usize| m[i].parse::<f64>().unwrap_or(0.0);
+    let mut udp = UdpPath::default();
 
     for raw in text.lines() {
         let line = raw.trim_start_matches('\u{feff}').trim_end();
+        udp.feed(line);
         if let Some(m) = ts.captures(line) {
             last_t = m[1].parse::<i64>().unwrap_or(0) * 3600 + m[2].parse::<i64>().unwrap_or(0) * 60 + m[3].parse::<i64>().unwrap_or(0);
             if let Some(b) = cur.take() {
@@ -622,6 +702,7 @@ pub fn parse_stream_log(text: &str) -> Value {
         blocks.push(b);
     }
     info.insert("rfi_requests".into(), json!(rfi));
+    udp.put(&mut info);
     blocks.retain(|b| b.len() > 2);
     if blocks.is_empty() {
         return Value::Object(info);
@@ -711,6 +792,53 @@ mod tests {
             ("bitrate_kbps", "30000".into()), ("codec", "AV1".into()), ("display_mode", "borderless".into())];
         assert_eq!(build_args(&m.stream_args, &vals), want);
         let _ = q;
+    }
+
+    #[test]
+    fn p2p_flag_goes_only_to_the_rust_client_and_only_when_allowed() {
+        assert_eq!(rust_client_flags(true, true), ["--persist", "--p2p"]);
+        assert_eq!(rust_client_flags(true, false), ["--persist"]);
+        assert!(rust_client_flags(false, true).is_empty(), "Moonlight tidak pernah menerima --p2p");
+        assert!(rust_client_flags(false, false).is_empty());
+    }
+
+    #[test]
+    fn start_payload_has_p2p_only_when_enabled() {
+        let log = Path::new("/tmp/x.log");
+        let off = start_payload("h", "Desktop", 1280, 720, "60", "8000", "auto", false, log);
+        assert!(off.get("p2p").is_none(), "payload lama persis sama bila p2p mati");
+        let on = start_payload("h", "Desktop", 1280, 720, "60", "8000", "auto", true, log);
+        assert_eq!(on["p2p"], true);
+        assert_eq!((on["bitrateKbps"].as_u64(), on["width"].as_u64()), (Some(8000), Some(1280)));
+    }
+
+    #[test]
+    fn udp_path_lines_become_stats_fields() {
+        let log = "00:00:01 - CGI Info (0): Jalur UDP: relay (menunggu jalur langsung)\n\
+                   00:00:03 - CGI Info (0): Jalur UDP: langsung (probe dibalas)\n\
+                   00:00:30 - CGI Info (0): Jalur UDP: relay (tidak ada audio 1,0 dtk)\n\
+                   00:00:41 - CGI Info (0): Jalur UDP: langsung (percobaan 2)\n\
+                   00:00:50 - CGI Info (0):\nGlobal video stats\n-------------------\n\
+                   Incoming frame rate from network: 30.00 FPS\nUDP direct path time: 36.6 s (3 switches)\n\
+                   00:00:51 - CGI Info (0): Ringkasan: jalur UDP langsung 36.6 dari 50.0 detik, 3 perpindahan, 2 percobaan\n\
+                   00:00:51 - CGI Info (0): selesai\n";
+        // Dua baris terakhir meniru PERSIS `UdpReport::stats_line` / `summary_line` di stream-rs/client/src/session.rs.
+        let v = parse_stream_log(log);
+        assert_eq!((v["udp_path"].as_str(), v["udp_direct_s"].as_u64(), v["udp_switches"].as_u64()), (Some("langsung"), Some(37), Some(3)));
+        assert_eq!(v["has_stats"], true);
+        // Tanpa ringkasan (client mati mendadak): jumlah baris perpindahan dipakai.
+        let partial = parse_stream_log("00:00:03 - CGI Info (0): Jalur UDP: langsung (probe dibalas)\n00:00:09 - CGI Info (0): Jalur UDP: relay (x)\n");
+        assert_eq!((partial["udp_path"].as_str(), partial["udp_switches"].as_u64()), (Some("relay"), Some(2)));
+        assert!(partial.get("udp_direct_s").is_none());
+        // Baris relay yang bukan perpindahan (awal, probing gagal, tanpa IPv6) tidak dihitung.
+        let quiet = parse_stream_log("00:00:01 - CGI Info (0): Jalur UDP: relay (mencoba jalur langsung IPv6)\n00:00:07 - CGI Info (0): Jalur UDP: relay (jalur langsung tidak menjawab)\n");
+        assert_eq!((quiet["udp_path"].as_str(), quiet["udp_switches"].as_u64()), (Some("relay"), Some(0)));
+    }
+
+    #[test]
+    fn logs_without_udp_lines_get_no_udp_fields() {
+        let v = parse_stream_log("00:00:01 - SDL Info (0): Video stream is 1920x1080x60 (format 0x100)\n");
+        assert!(v.get("udp_path").is_none() && v.get("udp_switches").is_none() && v.get("udp_direct_s").is_none());
     }
 
     #[test]

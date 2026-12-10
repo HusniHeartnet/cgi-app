@@ -159,6 +159,10 @@ main > .tab { max-width: 1120px; margin: 0 auto; }
 .tile .bar { margin: 10px 0 0; }
 .tile-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
 #quality-sub { color: var(--gold); font-weight: 700; font-size: 13px; }
+/* Ping: < 70 ms hijau, > 240 ms merah, di antaranya kuning. */
+.ping-ok { color: var(--ok); }
+.ping-mid { color: var(--warn); }
+.ping-bad { color: var(--danger); }
 .verdict-bagus { color: var(--ok); }
 .verdict-cukup { color: var(--warn); }
 .verdict-buruk { color: var(--danger); }

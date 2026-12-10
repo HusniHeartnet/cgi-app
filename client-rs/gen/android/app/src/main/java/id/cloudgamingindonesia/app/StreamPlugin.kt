@@ -49,6 +49,8 @@ class StreamPlugin(private val activity: Activity) : Plugin(activity) {
             .putExtra(StreamActivity.EXTRA_BITRATE_KBPS, args.optInt("bitrateKbps", 8000))
             .putExtra(StreamActivity.EXTRA_CODEC, args.optString("codec", "auto"))
             .putExtra(StreamActivity.EXTRA_LOG_PATH, args.optString("logPath"))
+            // P2P IPv6 hanya bila aplikasi mengirim "p2p": true (server mengizinkan sesi ini); bawaan mati.
+            .putExtra(StreamActivity.EXTRA_P2P, args.optBoolean("p2p", false))
         StreamActivity.markStarting()
         activity.runOnUiThread {
             try {
