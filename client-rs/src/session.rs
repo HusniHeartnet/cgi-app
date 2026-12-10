@@ -111,7 +111,8 @@ pub struct SessionEngine {
     reconnect: AtomicBool,
     /// Kualitas baru dari pemain saat sesi berjalan; dipakai thread sesi pada pembukaan stream berikutnya.
     pending_quality: Mutex<Option<Value>>,
-    /// Pilihan pemain "Jalur langsung (Punched)". Bawaan nyala; server tetap harus mengizinkan sesinya (`p2p: true`).
+    /// Pilihan pemain "Jalur langsung (Punched)". Bawaan MATI (uji coba, pemain menyalakannya sendiri); server tetap harus
+    /// menawarkan sesinya (`p2p: true`, hanya bila pemain memintanya lewat `client_info.p2p`).
     p2p_pref: AtomicBool,
     /// Menyuruh `watch_stream` menutup jendela stream yang sedang berjalan supaya dibuka lagi dengan kualitas baru.
     restart_stream: AtomicBool,
@@ -141,7 +142,7 @@ impl SessionEngine {
             end: AtomicBool::new(false),
             reconnect: AtomicBool::new(false),
             pending_quality: Mutex::new(None),
-            p2p_pref: AtomicBool::new(true),
+            p2p_pref: AtomicBool::new(false),
             restart_stream: AtomicBool::new(false),
             blips: BlipTracker::default(),
             thread: Mutex::new(None),

@@ -731,7 +731,7 @@ function applyPrefs() {
   if (q.codec) $("q-codec").value = q.codec;
   if (q.display_mode) $("q-mode").value = q.display_mode;
   if (prefs.mode === "ephemeral") $("mode-select").value = "ephemeral";
-  $("p2p-toggle").checked = prefs.p2p !== false;  // bawaan nyala
+  $("p2p-toggle").checked = prefs.p2p === true;  // bawaan MATI: pemain menyalakannya sendiri untuk mencoba
   api("set_p2p", $("p2p-toggle").checked).catch(() => {});
   if (prefs.connection) $("conn-type").value = prefs.connection;
   if (prefs.city) $("city").value = prefs.city;
@@ -827,6 +827,7 @@ async function startSession() {
     }
     await api("start_session", PROFILE.id, quality(), {
       connection: $("conn-type").value, city: $("city").value.trim(), isp: ispValue(),
+      p2p: $("p2p-toggle").checked,  // permintaan jalur langsung; server hanya menawarkannya bila diminta
       os: IS_MOBILE ? PLATFORM : navigator.userAgent.includes("Windows") ? "windows" : IS_MAC ? "macos" : "other",
     }, selectedRoute(), selectedMode());
     openSessionOverlay();

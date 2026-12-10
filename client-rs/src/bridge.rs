@@ -280,7 +280,7 @@ impl Bridge {
             }
             // Toggle "Jalur langsung (Punched)": berlaku untuk peluncuran stream berikutnya (server tetap harus mengizinkan sesinya).
             "set_p2p" => {
-                self.engine.set_p2p_pref(a.first().and_then(Value::as_bool).unwrap_or(true));
+                self.engine.set_p2p_pref(a.first().and_then(Value::as_bool).unwrap_or(false));
                 Ok(Value::Null)
             }
             other => Err(ApiError::new(format!("Perintah tidak dikenal: {other}"))),
