@@ -731,6 +731,8 @@ function applyPrefs() {
   if (q.codec) $("q-codec").value = q.codec;
   if (q.display_mode) $("q-mode").value = q.display_mode;
   if (prefs.mode === "ephemeral") $("mode-select").value = "ephemeral";
+  $("p2p-toggle").checked = prefs.p2p !== false;  // bawaan nyala
+  api("set_p2p", $("p2p-toggle").checked).catch(() => {});
   if (prefs.connection) $("conn-type").value = prefs.connection;
   if (prefs.city) $("city").value = prefs.city;
   if (prefs.isp && ISPS.some(([v]) => v === prefs.isp)) $("isp").value = prefs.isp;
@@ -754,9 +756,12 @@ function savePrefs() {
   prefs = {
     quality: quality(), connection: $("conn-type").value, city: $("city").value.trim(), email: $("login-email").value.trim(),
     isp: $("isp").value, isp_other: $("isp-other").value.trim(), route: selectedRoute(), mode: selectedMode(),
+    p2p: $("p2p-toggle").checked,
   };
   api("save_prefs", prefs).catch(() => {});
+  api("set_p2p", $("p2p-toggle").checked).catch(() => {});  // aplikasi lama tanpa perintah ini: diabaikan
 }
+$("p2p-toggle").addEventListener("change", savePrefs);
 ["q-res", "q-fps", "q-bitrate", "q-codec", "q-mode", "conn-type", "city", "isp", "isp-other"].forEach((id) => $(id).addEventListener("change", savePrefs));
 $("q-bitrate").addEventListener("input", () => ($("q-bitrate-val").textContent = $("q-bitrate").value));
 

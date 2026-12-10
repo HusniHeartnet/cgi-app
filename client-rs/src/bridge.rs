@@ -19,7 +19,7 @@ use crate::updater::{self, Updater};
 use crate::uploads::Uploads;
 use crate::{moonlight, netcheck};
 
-const PREF_KEYS: [&str; 8] = ["quality", "connection", "city", "isp", "isp_other", "email", "route", "mode"];
+const PREF_KEYS: [&str; 9] = ["quality", "connection", "city", "isp", "isp_other", "email", "route", "mode", "p2p"];
 
 pub struct Bridge {
     pub cfg: ClientConfig,
@@ -276,6 +276,11 @@ impl Bridge {
                 std::fs::create_dir_all(&self.state_dir).map_err(|e| ApiError::new(e.to_string()))?;
                 std::fs::write(self.state_dir.join("prefs.json"), Value::Object(safe).to_string())
                     .map_err(|e| ApiError::new(e.to_string()))?;
+                Ok(Value::Null)
+            }
+            // Toggle "Jalur langsung (Punched)": berlaku untuk peluncuran stream berikutnya (server tetap harus mengizinkan sesinya).
+            "set_p2p" => {
+                self.engine.set_p2p_pref(a.first().and_then(Value::as_bool).unwrap_or(true));
                 Ok(Value::Null)
             }
             other => Err(ApiError::new(format!("Perintah tidak dikenal: {other}"))),

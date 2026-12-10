@@ -159,6 +159,8 @@ main > .tab { max-width: 1120px; margin: 0 auto; }
 .tile .bar { margin: 10px 0 0; }
 .tile-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
 #quality-sub { color: var(--gold); font-weight: 700; font-size: 13px; }
+.p2p-row { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 6px; cursor: pointer; }
+.p2p-row input { margin-top: 3px; }
 /* Ping: < 70 ms hijau, > 240 ms merah, di antaranya kuning. */
 .ping-ok { color: var(--ok); }
 .ping-mid { color: var(--warn); }

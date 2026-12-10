@@ -111,6 +111,8 @@ pub struct SessionEngine {
     reconnect: AtomicBool,
     /// Kualitas baru dari pemain saat sesi berjalan; dipakai thread sesi pada pembukaan stream berikutnya.
     pending_quality: Mutex<Option<Value>>,
+    /// Pilihan pemain "Jalur langsung (Punched)". Bawaan nyala; server tetap harus mengizinkan sesinya (`p2p: true`).
+    p2p_pref: AtomicBool,
     /// Menyuruh `watch_stream` menutup jendela stream yang sedang berjalan supaya dibuka lagi dengan kualitas baru.
     restart_stream: AtomicBool,
     blips: BlipTracker,
@@ -123,6 +125,12 @@ fn is_finished(state: &str) -> bool {
     matches!(state, "ENDING" | "ENDED" | "FAILED")
 }
 
+/// Jalur langsung (Punched) dipakai hanya bila pemain mengizinkannya (toggle di aplikasi) DAN server menyatakan sesi ini
+/// boleh (`p2p: true` di tampilan sesi).
+fn want_p2p(pref: bool, session: Option<&Value>) -> bool {
+    pref && session.is_some_and(|s| s["p2p"] == json!(true))
+}
+
 impl SessionEngine {
     pub fn new(cfg: ClientConfig, http: Arc<Http>, log_dir: std::path::PathBuf) -> Arc<SessionEngine> {
         Arc::new(SessionEngine {
@@ -133,6 +141,7 @@ impl SessionEngine {
             end: AtomicBool::new(false),
             reconnect: AtomicBool::new(false),
             pending_quality: Mutex::new(None),
+            p2p_pref: AtomicBool::new(true),
             restart_stream: AtomicBool::new(false),
             blips: BlipTracker::default(),
             thread: Mutex::new(None),
@@ -245,6 +254,11 @@ impl SessionEngine {
 
     /// `route`: "auto" (jalur terbaik dari cek koneksi terakhir) atau id jalur pilihan pemain.
     /// `mode`: "profile" (disk profile persisten) atau "ephemeral" (sesi bersih, disk dihapus di akhir sesi).
+    /// Pilihan pemain untuk jalur langsung (Punched); berlaku untuk peluncuran stream berikutnya (juga "Sambung lagi").
+    pub fn set_p2p_pref(&self, on: bool) {
+        self.p2p_pref.store(on, Ordering::SeqCst);
+    }
+
     pub fn start(self: &Arc<Self>, profile_id: i64, quality: Value, client_info: Value, route: &str, mode: &str) -> Result<(), ApiError> {
         if self.busy() {
             return Err(ApiError::new("Sesi sedang berjalan"));
@@ -484,7 +498,7 @@ impl SessionEngine {
             self.set(Some("connecting"), Some(msg), |_| {});
             let opened = Instant::now();
             // P2P IPv6 hanya bila server mengizinkan untuk sesi ini (`p2p: true` di tampilan sesi: CGI_P2P=1 + host mampu).
-            let p2p = self.state.lock().unwrap().session.as_ref().is_some_and(|s| s["p2p"] == json!(true));
+            let p2p = want_p2p(self.p2p_pref.load(Ordering::SeqCst), self.state.lock().unwrap().session.as_ref());
             *self.proc.lock().unwrap() = Some(self.moonlight()?.stream(&host, &quality, p2p).map_err(ApiError::new)?);
             if first {
                 let s = self.call(Method::POST, &format!("/sessions/{sid}/stream-started"), None)?;
@@ -688,6 +702,16 @@ impl SessionEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn punched_needs_both_the_player_toggle_and_the_server_permission() {
+        let allowed = json!({"p2p": true});
+        let plain = json!({"state": "ACTIVE"});
+        assert!(want_p2p(true, Some(&allowed)), "toggle nyala + server mengizinkan");
+        assert!(!want_p2p(false, Some(&allowed)), "toggle mati = selalu relay");
+        assert!(!want_p2p(true, Some(&plain)), "server tidak mengizinkan = relay");
+        assert!(!want_p2p(true, None), "tanpa sesi = relay");
+    }
 
     #[test]
     fn network_blips_are_tolerated_until_the_limit_and_reset_on_success() {
