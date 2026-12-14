@@ -206,7 +206,16 @@ impl Bridge {
                 r => r,
             },
             "checkout" => {
-                let o = self.call(Method::POST, "/me/checkout", Some(json!({"plan": arg_str(a, 0), "source": "app"})))?;
+                let mut req = json!({"plan": arg_str(a, 0), "source": "app"});
+                // Argumen kedua (UI baru): apakah tombol yang ditekan bertuliskan "Gabung daftar tunggu".
+                if let Some(w) = a.get(1).and_then(Value::as_bool) {
+                    req["waitlist"] = json!(w);
+                }
+                // Argumen ketiga: harga yang sedang ditampilkan (server menolak bila promo baru saja berubah).
+                if let Some(p) = a.get(2).and_then(Value::as_i64).filter(|p| *p > 0) {
+                    req["expect_idr"] = json!(p);
+                }
+                let o = self.call(Method::POST, "/me/checkout", Some(req))?;
                 let url = o["redirect_url"].as_str().unwrap_or_default();
                 if !url.starts_with("https://") {
                     return Err(ApiError::new("Halaman bayar tidak bisa dibuat. Coba lagi sebentar ya."));
@@ -214,6 +223,8 @@ impl Bridge {
                 crate::open_url(url).map_err(|e| ApiError::new(format!("Halaman bayar tidak bisa dibuka: {e}. Buka website lalu menu Langganan.")))?;
                 Ok(o)
             }
+            // Daftar tunggu berbayar: slot sudah siap, mulai langganan sekarang. Menjawab seperti `me`.
+            "waitlist_start" => self.call(Method::POST, "/me/waitlist/start", None),
             "order_status" => {
                 let id: String = arg_str(a, 0).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
                 self.call(Method::GET, &format!("/me/orders/{id}"), None)

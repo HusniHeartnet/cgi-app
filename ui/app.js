@@ -310,8 +310,23 @@ function clearAccountData() {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("hidden", t.id !== "tab-home"));
 }
 
+// Harga tahunan di catatan coba gratis mengikuti server (promo nyala/habis/mati).
+async function fillYearlyNote() {
+  try {
+    const d = await api("plans");
+    const y = (d.plans || []).find((p) => p.days >= 360);
+    $("trial-yearly").classList.toggle("hidden", !y);
+    if (!y) return;
+    const promo = y.normal_price_idr > y.price_idr;
+    $("trial-yearly").innerHTML = promo
+      ? `<s>${rupiah(y.normal_price_idr)}</s> <b>${rupiah(y.price_idr)}</b> per tahun, promo hemat ${rupiah(y.normal_price_idr - y.price_idr)}${y.promo && y.promo.left != null ? ` (sisa ${y.promo.left} orang)` : ""}`
+      : `<b>${rupiah(y.price_idr)}</b> per tahun`;
+  } catch (e) { /* biarkan teks bawaan */ }
+}
+
 function showApp() {
   setTimeout(resumeOrderWatch, 0);
+  fillYearlyNote();
   clearAccountData();
   $("view-login").classList.add("hidden");
   $("view-app").classList.remove("hidden");
@@ -401,6 +416,24 @@ function render() {
   $("trial-note").classList.toggle("hidden", !trial && !/trial|coba/i.test(q.plan_name || ""));
   // Belum punya paket dan tidak sedang ditawari coba gratis: arahkan ke langganan.
   $("buy-btn").classList.toggle("hidden", !!live || !!q.has_plan || !!(trial && trial.available));
+  // Daftar tunggu berbayar: deposit sudah lunas, menunggu slot atau slot sudah siap (tombol Mulai langganan).
+  const anyEntry = ME.waitlist ? ME.waitlist.entry : null;
+  watchWaitlist(anyEntry);
+  const entry = !q.has_plan && !live ? anyEntry : null;
+  if (entry) {
+    $("quota-label").textContent = "Daftar tunggu";
+    $("quota-left").textContent = entry.status === "offered" ? "Slot siap" : `Nomor ${entry.position || "-"}`;
+    $("quota-detail").textContent = `Deposit ${rupiah(entry.amount_idr)} untuk paket ${entry.plan_name} sudah diterima.`;
+    const offered = entry.status === "offered";
+    $("hero-title").textContent = offered ? "Slot kamu sudah siap!" : "Kamu di daftar tunggu";
+    $("start-btn").disabled = !offered;
+    $("start-btn").textContent = offered ? "Mulai langganan" : "Menunggu slot";
+    $("start-hint").textContent = offered
+      ? `Paket ${entry.plan_name} baru jalan sejak kamu menekan tombol ini, jadi mulai kapan pun kamu siap.`
+      : `Nomor ${entry.position || "-"} di daftar tunggu${entry.yearly ? " (tahunan, didahulukan)" : ""}. Nanti aku kabari kalau slot kamu sudah siap.`;
+    $("buy-btn").classList.add("hidden");
+    $("trial-note").classList.add("hidden");
+  }
   if (UPDATE && UPDATE.required && UPDATE.update_available) {
     $("start-btn").disabled = true;
     $("start-hint").textContent = "Update aplikasi dulu";
@@ -796,6 +829,8 @@ $("setup-form").addEventListener("submit", (e) => {
 
 /* ---------- sesi ---------- */
 $("start-btn").onclick = () => {
+  const entry = ME && !ME.quota.has_plan && ME.waitlist ? ME.waitlist.entry : null;
+  if (entry && entry.status === "offered") { startWaitlist(); return; }
   if (ME && ME.live_session) {
     api("resume_session", ME.live_session).then(openSessionOverlay).catch((e) => toast(e.message, 5000));
     return;
@@ -816,6 +851,27 @@ document.addEventListener("visibilitychange", async () => {
     else if ($("session-overlay").classList.contains("hidden")) await refresh();
   } catch { /* coba lagi saat kembali berikutnya */ }
 });
+
+// Daftar tunggu: slot sudah siap, pemain memulai langganannya (paket berjalan sejak saat ini).
+async function startWaitlist() {
+  $("start-btn").disabled = true;
+  try {
+    ME = await api("waitlist_start");
+    render();
+    toast("Langganan sudah aktif. Tekan Mulai sesi untuk main!", 6000);
+    loadPlans();
+  } catch (e) { toast(e.message, 6000); render(); }
+}
+
+// Selama menunggu slot, data akun disegarkan tiap menit supaya "Slot kamu sudah siap" muncul sendiri.
+let WAIT_TIMER = null, WAIT_LAST = null;
+function watchWaitlist(entry) {
+  const st = entry ? entry.status : null;
+  if (st === "offered" && WAIT_LAST === "waiting") toast("Slot kamu sudah siap! Tekan Mulai langganan kapan pun kamu siap.", 8000);
+  WAIT_LAST = st;
+  if (st === "waiting" && !WAIT_TIMER) WAIT_TIMER = setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 60e3);
+  if (st !== "waiting" && WAIT_TIMER) { clearInterval(WAIT_TIMER); WAIT_TIMER = null; }
+}
 
 async function startSession() {
   savePrefs();
@@ -1046,7 +1102,7 @@ function renderFeedbackReminder() {
   $("fb-reminder").classList.toggle("hidden", !show);
   if (!show) return;
   const when = new Date(p.started_at).toLocaleString("id-ID", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  $("fb-reminder-text").textContent = `Sesi terakhirmu (${when}, ${fmtDur(p.duration_seconds)}) belum dinilai. Bantu kami dengan 3 pertanyaan singkat.`;
+  $("fb-reminder-text").textContent = `Sesi terakhirmu (${when}, ${fmtDur(p.duration_seconds)}) belum dinilai. Bantu aku dengan 3 pertanyaan singkat.`;
 }
 $("fb-reminder-open").onclick = () => { if (ME && ME.pending_feedback) openFeedback(ME.pending_feedback.id); };
 $("fb-reminder-later").onclick = () => { REMINDER_HIDDEN_FOR = ME && ME.pending_feedback && ME.pending_feedback.id; renderFeedbackReminder(); };
@@ -1068,11 +1124,38 @@ function goTab(name) { const b = document.querySelector(`.nav[data-tab="${name}"
 $("buy-btn").onclick = () => goTab("account");
 $("trial-buy").onclick = () => goTab("account");
 
+// Harga normal paket panjang = harga paket bulanan termurah x jumlah bulan. Hanya bila memang lebih mahal dari harganya.
+function normalPrice(p, plans) {
+  if (p.normal_price_idr > p.price_idr) return p.normal_price_idr;  // promo dari server
+  if (!(p.days >= 60)) return 0;
+  const monthly = plans.filter((x) => x.days >= 28 && x.days <= 31 && x.price_idr > 0).map((x) => x.price_idr);
+  if (!monthly.length) return 0;
+  const normal = Math.min(...monthly) * Math.round(p.days / 30);
+  return normal > p.price_idr ? normal : 0;
+}
+
+let PLANS_GEN = 0;
 async function loadPlans() {
+  const gen = ++PLANS_GEN;
   const box = $("buy-plans"), q = (ME && ME.quota) || {};
   $("buy-current").textContent = q.has_plan ? `Paket aktif: ${q.plan_name || "-"}${q.subscription_left > 0 && q.subscription_left < 1e8 ? ` sampai ${new Date(Date.now() + q.subscription_left * 1000).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}` : ""}.` : "Belum ada paket aktif.";
+  const wl = (ME && ME.waitlist) || null, entry = wl && wl.entry;
+  if (entry) {
+    $("buy-status").textContent = "";
+    if (entry.status === "offered") {
+      $("buy-current").textContent = `Slot kamu sudah siap! Paket ${entry.plan_name} baru jalan sejak kamu menekan tombol ini${q.has_plan ? " (paket yang sekarang aktif akan diganti)" : ""}.`;
+      box.innerHTML = `<button type="button" class="btn primary" id="wl-start">Mulai langganan</button>`;
+      $("wl-start").onclick = startWaitlist;
+    } else {
+      box.textContent = "";
+      $("buy-current").textContent = `Kamu di daftar tunggu, nomor ${entry.position || "-"}. Deposit ${rupiah(entry.amount_idr)} untuk paket ${entry.plan_name} sudah diterima.${entry.yearly ? " Karena tahunan, kamu didahulukan." : ""}`;
+    }
+    return;
+  }
+  const full = !!(wl && wl.full);
   let d;
   try { d = await api("plans"); } catch (e) { box.textContent = ""; $("buy-status").textContent = e.message; return; }
+  if (gen !== PLANS_GEN) return;  // sudah ada pemuatan yang lebih baru (mis. setelah masuk daftar tunggu)
   if (!d.open || !d.plans.length) { box.textContent = ""; $("buy-status").textContent = "Pembayaran belum dibuka. Sebentar lagi ya."; return; }
   box.innerHTML = d.plans.map((p) => {
     const items = [];
@@ -1080,22 +1163,34 @@ async function loadPlans() {
     if (p.total_hours) items.push(`${String(p.total_hours).replace(".", ",")} jam selama masa berlaku`);
     if (p.window) items.push(`Pukul ${esc(p.window)}`);
     items.push(`Berlaku ${p.days} hari`);
-    return `<div class="buy-plan"><b>${esc(p.name)}</b><div class="buy-price">${rupiah(p.price_idr)}</div>
+    const normal = normalPrice(p, d.plans);
+    const promo = p.promo ? `Promo${p.promo.left != null ? `, sisa ${p.promo.left} orang` : ""} · ` : "";
+    const badge = normal ? `<span class="buy-deal">${promo}Hemat ${rupiah(normal - p.price_idr)}</span>` : "";
+    const was = normal ? `<s class="buy-was">${rupiah(normal)}</s>` : "";
+    return `<div class="buy-plan${normal ? " is-deal" : ""}">${badge}<b>${esc(p.name)}</b>${was}<div class="buy-price">${rupiah(p.price_idr)}</div>
       <div class="muted small">${items.join(" · ")}</div>
-      <button type="button" class="btn primary" data-buy="${esc(p.code)}">Bayar ${rupiah(p.price_idr)}</button></div>`;
+      <button type="button" class="btn primary" data-buy="${esc(p.code)}">${!full ? "Bayar " : p.days >= 360 ? "Bayar tahunan, didahulukan · " : "Join Waitlist · "}${rupiah(p.price_idr)}</button></div>`;
   }).join("");
-  box.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => buy(b.dataset.buy, b)));
+  fillYearlyNote();
+  if (full) $("buy-status").textContent = "Semua tempat sedang terisi. Bayar sekarang untuk masuk daftar tunggu; yang bayar tahunan masuk duluan. Paketnya baru jalan saat slot kamu siap dan kamu menekan Mulai langganan.";
+  box.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => buy(b.dataset.buy, b, full, (d.plans.find((p) => p.code === b.dataset.buy) || {}).price_idr)));
 }
 
-async function buy(code, btn) {
+async function buy(code, btn, waitlist, price) {
   btn.disabled = true;
   $("buy-status").textContent = "Membuka halaman bayar...";
   try {
-    const o = await api("checkout", code);
+    const o = await api("checkout", code, !!waitlist, price || 0);
     try { localStorage.setItem(ORDER_KEY, o.order_id); } catch (e) {}
-    $("buy-status").textContent = "Halaman bayar terbuka di browser. Selesaikan pembayarannya; paket aktif otomatis di sini.";
+    $("buy-status").textContent = o.waitlist
+      ? "Halaman bayar terbuka di browser. Setelah lunas, kamu masuk daftar tunggu dan nomor antreanmu muncul di sini."
+      : "Halaman bayar terbuka di browser. Selesaikan pembayarannya; paket aktif otomatis di sini.";
     watchOrder(o.order_id);
-  } catch (e) { $("buy-status").textContent = e.message; }
+  } catch (e) {
+    $("buy-status").textContent = e.message;
+    // Tempat baru saja penuh/kosong: muat ulang supaya tulisan tombolnya sesuai.
+    if (/penuh|daftar tunggu|berubah/i.test(e.message)) { try { ME = await api("me"); render(); } catch (x) {} loadPlans(); fillYearlyNote(); }
+  }
   btn.disabled = false;
 }
 
@@ -1110,6 +1205,20 @@ function watchOrder(id) {
       if (o.me) { ME = o.me; render(); }
       $("buy-status").textContent = `Pembayaran diterima. Paket ${o.plan_name || o.plan} sudah aktif.`;
       toast("Pembayaran diterima, paket sudah aktif. Selamat main!", 6000);
+      loadPlans();
+      return;
+    }
+    if (o.status === "refunded") {
+      try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
+      $("buy-status").textContent = "Deposit ini sudah dikembalikan.";
+      return;
+    }
+    if (o.status === "queued") {
+      try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
+      if (o.me) { ME = o.me; render(); }
+      const w = o.waitlist || {};
+      $("buy-status").textContent = "";
+      toast(w.status === "offered" ? "Pembayaran diterima, dan slot kamu sudah siap!" : `Pembayaran diterima. Kamu masuk daftar tunggu nomor ${w.position || "-"}.`, 7000);
       loadPlans();
       return;
     }

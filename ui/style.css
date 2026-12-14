@@ -378,6 +378,11 @@ body.is-mobile #q-bitrate { display: none; }
 .buy-plan { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; }
 .buy-plan .buy-price { font-size: 22px; font-weight: 800; }
 .buy-plan .btn { margin-top: 6px; }
+.buy-plan.is-deal { position: relative; border: 2px solid #ffc24d; background: linear-gradient(180deg, rgba(255, 194, 77, .12), transparent 60%); }
+.buy-plan.is-deal .buy-price { color: #ffc24d; }
+.buy-deal { position: absolute; top: -11px; right: 12px; background: #e23b3f; color: #fff; font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 99px; }
+.buy-was { color: var(--muted, #9aa); font-weight: 700; text-decoration-color: #e23b3f; text-decoration-thickness: 2px; }
+.trial-deal s { color: var(--muted, #9aa); text-decoration-color: #e23b3f; text-decoration-thickness: 2px; }
 #buy-status:empty { display: none; }
 #buy-btn { margin-top: 10px; }
 .trial-note #trial-buy { display: block; margin-top: 6px; }
