@@ -383,9 +383,9 @@ function render() {
     const used = PROFILE.used_gb, total = PROFILE.storage_gb;
     $("storage-used").textContent = `${used.toFixed(1)} GB terpakai`;
     $("storage-total").textContent = `${total} GB`;
-    setBar("storage-bar", (used / total) * 100);
+    setBar("storage-bar", total > 0 ? (used / total) * 100 : 0);
     const pend = PROFILE.pending_addons.map((a) => `+${a.gb} GB menunggu pembayaran`).join(", ");
-    $("storage-detail").textContent = [
+    $("storage-detail").textContent = noStorage() ? "Paketmu belum termasuk penyimpanan. File tidak disimpan setelah sesi." : [
       `Sisa ${(total - used).toFixed(1)} GB`,
       PROFILE.last_backup_at ? `backup terakhir ${new Date(PROFILE.last_backup_at).toLocaleString("id-ID")}` : "belum ada backup",
       pend,
@@ -523,11 +523,16 @@ let NET = null;
 const selectedRoute = () => prefs.route || "auto";
 /* Mode sesi hanya ditawarkan bila server mendukung (server lama tidak mengirim session_modes). */
 const modesSupported = () => !!(ME && (ME.session_modes || []).includes("ephemeral"));
-const selectedMode = () => (modesSupported() && $("mode-select").value === "ephemeral" ? "ephemeral" : "profile");
+// Paket tanpa penyimpanan (coba gratis, 0 GB): server selalu menjalankan sesi bersih, jadi pemain tidak ditawari pilihan
+// dan tidak dijanjikan file tersimpan.
+const noStorage = () => !!(PROFILE && PROFILE.storage_gb <= 0);
+const selectedMode = () => (modesSupported() && (noStorage() || $("mode-select").value === "ephemeral") ? "ephemeral" : "profile");
 function renderModeSelect() {
-  $("mode-wrap").classList.toggle("hidden", !modesSupported());
+  $("mode-wrap").classList.toggle("hidden", !modesSupported() || noStorage());
   const eph = selectedMode() === "ephemeral";
-  $("hero-sub").textContent = eph
+  $("hero-sub").textContent = noStorage()
+    ? "Belum ada penyimpanan pribadi: file di drive P: dan login dihapus saat sesi selesai. Simpan progres lewat cloud save game."
+    : eph
     ? "Sesi bersih: PC dibersihkan setelah selesai dan tidak ada yang tersimpan. Simpan progres lewat cloud save game."
     : "Semua file dan game tersimpan otomatis di drive P: milikmu.";
 }
@@ -788,7 +793,7 @@ function dataHint() {
 function savePrefs() {
   prefs = {
     quality: quality(), connection: $("conn-type").value, city: $("city").value.trim(), email: $("login-email").value.trim(),
-    isp: $("isp").value, isp_other: $("isp-other").value.trim(), route: selectedRoute(), mode: selectedMode(),
+    isp: $("isp").value, isp_other: $("isp-other").value.trim(), route: selectedRoute(), mode: $("mode-select").value,
     p2p: $("p2p-toggle").checked,
   };
   api("save_prefs", prefs).catch(() => {});

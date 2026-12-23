@@ -29,6 +29,9 @@ pub struct Bridge {
     pub uploads: Arc<Uploads>,
     pub updater: Arc<Updater>,
     secrets: SecretStore,
+    telemetry: Arc<crate::telemetry::Telemetry>,
+    opened: std::time::Instant,
+    opened_sent: std::sync::atomic::AtomicBool,
 }
 
 fn platform() -> &'static str {
@@ -60,11 +63,12 @@ fn str_list(v: Option<&Value>) -> Vec<String> {
 impl Bridge {
     pub fn new(cfg: ClientConfig, state_dir: PathBuf) -> Result<Bridge, String> {
         let http = Arc::new(Http::new(&cfg)?);
-        let engine = SessionEngine::new(cfg.clone(), Arc::clone(&http), state_dir.join("logs"));
+        let telemetry = crate::telemetry::Telemetry::new(Arc::clone(&http), state_dir.clone());
+        let engine = SessionEngine::new(cfg.clone(), Arc::clone(&http), state_dir.join("logs"), Arc::clone(&telemetry));
         let uploads = Uploads::new(Arc::clone(&http), &state_dir);
         let updater = Updater::new(Arc::clone(&http), &state_dir);
         let secrets = SecretStore::new(&state_dir);
-        Ok(Bridge { cfg, http, state_dir, engine, uploads, updater, secrets })
+        Ok(Bridge { cfg, http, state_dir, engine, uploads, updater, secrets, telemetry, opened: std::time::Instant::now(), opened_sent: std::sync::atomic::AtomicBool::new(false) })
     }
 
     pub fn dispatch(&self, name: &str, args: &[Value]) -> Value {
@@ -123,10 +127,20 @@ impl Bridge {
     fn run(&self, name: &str, a: &[Value]) -> Result<Value, ApiError> {
         match name {
             // `platform`: UI memakai tata letak dan batasan HP bila "android"/"ios" (lihat IS_MOBILE di app.js).
-            "config" => Ok(json!({"brand_name": self.cfg.brand_name, "version": updater::display_version(),
+            "config" => {
+                // Pertama kali UI meminta config = aplikasi siap dipakai (waktu buka aplikasi); hanya sekali per proses.
+                if !self.opened_sent.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    self.telemetry.emit("app_open", json!({"ms": self.opened.elapsed().as_millis() as u64}));
+                }
+                let update_result = self.updater.take_result();
+                if update_result.is_some() {
+                    self.telemetry.emit("update_applied", json!({}));
+                }
+                Ok(json!({"brand_name": self.cfg.brand_name, "version": updater::display_version(),
                                    "platform": platform(),
-                                   "update_result": self.updater.take_result(),
-                                   "moonlight_installed": moonlight::find_moonlight(&self.cfg).is_some()})),
+                                   "update_result": update_result,
+                                   "moonlight_installed": moonlight::find_moonlight(&self.cfg).is_some()}))
+            }
             // Kanal rilis TERPISAH per platform ("windows-rs", "macos-rs", "android-rs"): aplikasi Rust tidak pernah ditawari
             // installer aplikasi Python, dan HP tidak pernah ditawari installer desktop.
             "check_update" => Ok(self.updater.check()?),
@@ -142,8 +156,11 @@ impl Bridge {
             "login" => {
                 let remember = a.get(2).and_then(Value::as_bool).unwrap_or(true);
                 let body = json!({"email": arg_str(a, 0), "password": arg_str(a, 1), "remember": remember});
+                let t0 = std::time::Instant::now();
                 let r = self.call(Method::POST, "/auth/login", Some(body))?;
-                self.after_auth(r, remember.then(|| arg_str(a, 0)))
+                let me = self.after_auth(r, remember.then(|| arg_str(a, 0)))?;
+                self.telemetry.emit("login_ok", json!({"ms": t0.elapsed().as_millis() as u64}));
+                Ok(me)
             }
             "resume_login" => Ok(self.resume_login()),
             // Lupa password: minta kode (admin mengirimnya lewat WhatsApp/email), lalu ganti password dengan kode itu dan masuk.
@@ -206,6 +223,7 @@ impl Bridge {
                 r => r,
             },
             "checkout" => {
+                self.telemetry.emit("checkout_open", json!({}));
                 let mut req = json!({"plan": arg_str(a, 0), "source": "app"});
                 // Argumen kedua (UI baru): apakah tombol yang ditekan bertuliskan "Gabung daftar tunggu".
                 if let Some(w) = a.get(1).and_then(Value::as_bool) {

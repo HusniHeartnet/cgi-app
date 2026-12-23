@@ -21,6 +21,7 @@ mod netcheck;
 mod paths;
 mod secret_store;
 mod session;
+mod telemetry;
 mod updater;
 mod uploads;
 

@@ -105,6 +105,7 @@ impl SessionState {
 pub struct SessionEngine {
     cfg: ClientConfig,
     http: Arc<Http>,
+    telemetry: Arc<crate::telemetry::Telemetry>,
     log_dir: std::path::PathBuf,
     state: Mutex<SessionState>,
     end: AtomicBool,
@@ -133,10 +134,11 @@ fn want_p2p(pref: bool, session: Option<&Value>) -> bool {
 }
 
 impl SessionEngine {
-    pub fn new(cfg: ClientConfig, http: Arc<Http>, log_dir: std::path::PathBuf) -> Arc<SessionEngine> {
+    pub fn new(cfg: ClientConfig, http: Arc<Http>, log_dir: std::path::PathBuf, telemetry: Arc<crate::telemetry::Telemetry>) -> Arc<SessionEngine> {
         Arc::new(SessionEngine {
             cfg,
             http,
+            telemetry,
             log_dir,
             state: Mutex::new(SessionState::fresh(None)),
             end: AtomicBool::new(false),
@@ -389,9 +391,21 @@ impl SessionEngine {
 
     fn run(&self, profile_id: i64, quality: Value, info: Value, route: Option<String>, mode: &str) {
         let mut sid: Option<i64> = None;
+        // Waktu tiap tahap mulai sesi dikirim sebagai telemetri (`session_start` / `session_fail`): dari sini terlihat tahap
+        // mana yang paling lama bagi pemain. `phase` = tahap yang sedang berjalan bila gagal.
+        let t0 = Instant::now();
+        let phase = std::cell::Cell::new("antre");
+        let marks = std::cell::RefCell::new(Map::new());
+        let lap = |key: &str, since: Instant| {
+            marks.borrow_mut().insert(key.to_string(), json!(since.elapsed().as_millis() as u64));
+        };
+        self.telemetry.emit("start_tap", json!({"mode": mode}));
         let result = (|| -> R<()> {
             self.set(Some("starting"), Some("Memesan PC..."), |_| {}); // sebelum antre: fase "idle" dianggap UI sebagai selesai
             self.wait_turn(profile_id, mode)?;
+            lap("queue_ms", t0);
+            phase.set("buat_sesi");
+            let t_create = Instant::now();
             self.set(Some("starting"), Some("Memesan PC..."), |_| {});
             let body = json!({"profile_id": profile_id, "mode": mode, "quality": quality, "client_info": info, "route": route});
             let s = match self.call(Method::POST, "/sessions", Some(body)) {
@@ -401,16 +415,39 @@ impl SessionEngine {
                     return Err(e.into());
                 }
             };
+            lap("create_ms", t_create);
+            phase.set("siapkan_pc");
+            let t_prep = Instant::now();
             let id = s["id"].as_i64().ok_or_else(|| ApiError::new("Server tidak mengirim id sesi"))?;
             sid = Some(id);
             let msg = if mode == "ephemeral" { "Menyiapkan PC bersih untukmu..." } else { "Menyiapkan PC dan memasang penyimpananmu..." };
             let first = s.clone();
             self.set(Some("preparing"), Some(msg), |st| st.session = Some(first));
             let s = self.wait_state(id, &["AWAITING_PAIR"], Duration::from_secs(240))?;
+            lap("prepare_ms", t_prep);
+            phase.set("pairing");
+            let t_pair = Instant::now();
             let s = self.ensure_reachable(s)?;
             self.pair(&s)?;
+            lap("pair_ms", t_pair);
+            // Dari tap "Mulai sesi" sampai layar PC mulai dibuka (stream_loop menjalankan penampil berikutnya).
+            let mut d = marks.borrow().clone();
+            d.insert("total_ms".into(), json!(t0.elapsed().as_millis() as u64));
+            d.insert("mode".into(), json!(mode));
+            if let Some(r) = s["route"].as_str() {
+                d.insert("route".into(), json!(r));
+            }
+            self.telemetry.emit("session_start", Value::Object(d));
+            phase.set("stream");
             self.stream_loop(id, &quality)
         })();
+        if let Err(Stop::Api(e)) = &result {
+            let mut d = marks.borrow().clone();
+            d.insert("phase".into(), json!(phase.get()));
+            d.insert("reason".into(), json!(e.message.chars().take(40).collect::<String>()));
+            d.insert("total_ms".into(), json!(t0.elapsed().as_millis() as u64));
+            self.telemetry.emit("session_fail", Value::Object(d));
+        }
         self.settle(result, sid);
     }
 
@@ -645,6 +682,9 @@ impl SessionEngine {
         let Some(mut stats) = moonlight::parse_stream_log_file(&path) else { return };
         if let Some(o) = stats.as_object_mut() {
             o.insert("exit_code".into(), json!(code));
+        }
+        if let Some(ms) = stats["first_frame_ms"].as_f64() {
+            self.telemetry.emit("first_frame", json!({"first_frame_ms": ms, "codec": stats["codec"].as_str().unwrap_or("")}));
         }
         if let Err(e) = self.call(Method::POST, &format!("/sessions/{sid}/stream-stats"), Some(stats)) {
             eprintln!("gagal mengirim statistik stream: {}", e.message);
